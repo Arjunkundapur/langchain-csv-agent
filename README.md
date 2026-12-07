@@ -1,2 +1,28 @@
-# langchain-csv-agent
-A small LangChain agent for read-only questions about a synthetic CSV
+# LangChain CSV Agent
+
+A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. It can count rows, find blank cells, and calculate the count, minimum, maximum, and mean for numeric columns.
+
+## Setup and tests
+
+Use Python 3.10 or later.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest -v
+```
+
+The tests use a deterministic chat model and need no model server or API key. To test only the CSV functions with the Python standard library, run `python -m unittest -v test_csv_tools`.
+
+## Use an Ollama model locally
+
+Start Ollama and install a model that supports tool calling. Then install the optional integration and pass your local model name.
+
+```sh
+python -m pip install -r requirements-live.txt
+python agent.py --model YOUR_LOCAL_MODEL "How many rows are there, and which columns have missing values?"
+python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue, excluding blanks?"
+```
+
+The sample has five rows. Revenue averages 265 across the four populated rows. The agent tools read only the bundled `sample.csv`.
