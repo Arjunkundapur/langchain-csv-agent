@@ -26,3 +26,5 @@ python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue, excluding
 ```
 
 The sample has five rows. Revenue averages 265 across the four populated rows. The agent tools read only the bundled `sample.csv`.
+
+Ollama HTTP operations time out after 120 seconds by default. For a slow first model load, pass a larger value with `--timeout`, such as `--timeout 180`. If the CLI cannot connect, start the local Ollama server and try again.
