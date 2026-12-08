@@ -1,6 +1,7 @@
 """Ask a tool-capable local model questions about sample.csv."""
 
 import argparse
+import math
 
 from csv_tools import missing_values, numeric_summary, row_count
 
@@ -19,22 +20,47 @@ def build_agent(model):
     )
 
 
-def main():
+def positive_timeout(value):
+    try:
+        seconds = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Use a positive number of seconds.") from exc
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("Use a positive number of seconds.")
+    return seconds
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Locally installed Ollama model with tool calling")
+    parser.add_argument(
+        "--timeout", type=positive_timeout, default=120,
+        help="Ollama HTTP timeout in seconds (default: %(default)s)",
+    )
     parser.add_argument("question")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
+        from httpx import ConnectError, TimeoutException
         from langchain_ollama import ChatOllama
     except ImportError:
         parser.error("Install the local backend with python -m pip install -r requirements-live.txt")
 
-    agent = build_agent(ChatOllama(model=args.model, temperature=0))
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": args.question}]},
-        config={"recursion_limit": 12},
+    agent = build_agent(
+        ChatOllama(model=args.model, temperature=0, client_kwargs={"timeout": args.timeout}),
     )
+    try:
+        result = agent.invoke(
+            {"messages": [{"role": "user", "content": args.question}]},
+            config={"recursion_limit": 12},
+        )
+    except TimeoutException:
+        parser.exit(
+            1,
+            f"Ollama timed out after {args.timeout:g} seconds. Increase --timeout for a cold start or use a smaller local model.\n",
+        )
+    except ConnectError:
+        parser.exit(1, "Could not connect to Ollama. Start the local server and try again.\n")
     print(result["messages"][-1].text)
 
 
