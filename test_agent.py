@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -12,6 +13,21 @@ class ToolCallingTestModel(GenericFakeChatModel):
 
 
 class AgentTest(unittest.TestCase):
+    def test_agent_can_call_category_counts_with_a_column(self):
+        model = ToolCallingTestModel(
+            messages=iter([
+                AIMessage(content="", tool_calls=[
+                    {"id": "regions", "name": "category_counts", "args": {"column": "region"}},
+                ]),
+                AIMessage(content="North has two rows."),
+            ]),
+        )
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Count rows by region."}]})
+        tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
+        self.assertEqual(tool_message.tool_call_id, "regions")
+        self.assertEqual(json.loads(tool_message.content)["counts"]["North"], 2)
+        self.assertEqual(result["messages"][-1].content, "North has two rows.")
+
     def test_agent_executes_a_model_tool_call_and_returns_its_result_to_the_model(self):
         model = ToolCallingTestModel(
             messages=iter([

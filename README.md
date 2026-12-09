@@ -1,6 +1,6 @@
 # LangChain CSV Agent
 
-A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. It can count rows, find blank cells, and calculate the count, minimum, maximum, and mean for numeric columns.
+A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. It can count rows, find blank cells, count rows by category, and calculate the count, minimum, maximum, and mean for numeric columns.
 
 ## Setup and tests
 
@@ -23,6 +23,7 @@ Start Ollama and install a model that supports tool calling. Then install the op
 python -m pip install -r requirements-live.txt
 python agent.py --model YOUR_LOCAL_MODEL "How many rows are there, and which columns have missing values?"
 python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue, excluding blanks?"
+python agent.py --model YOUR_LOCAL_MODEL "How many data rows are there in each region?"
 ```
 
 The sample has five rows. Revenue averages 265 across the four populated rows. The agent tools read only the bundled `sample.csv`.
