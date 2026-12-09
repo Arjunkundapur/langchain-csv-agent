@@ -1,11 +1,21 @@
 import unittest
 
-from csv_tools import missing_values, numeric_summary, row_count
+from csv_tools import category_counts, missing_values, numeric_summary, row_count
 
 
 class CsvToolsTest(unittest.TestCase):
     def test_row_count(self):
         self.assertEqual(row_count(), 5)
+
+    def test_category_counts_include_each_region_and_report_blanks_separately(self):
+        self.assertEqual(
+            category_counts("region"),
+            {"column": "region", "counts": {"East": 1, "North": 2, "South": 1, "West": 1}, "missing": 0},
+        )
+        orders = category_counts("orders")
+        self.assertEqual(orders["missing"], 1)
+        self.assertEqual(sum(orders["counts"].values()), 4)
+        self.assertIn("error", category_counts("unknown"))
 
     def test_missing_values(self):
         self.assertEqual(missing_values(), {"region": 0, "orders": 1, "revenue": 1})

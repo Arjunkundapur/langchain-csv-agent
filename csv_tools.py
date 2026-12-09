@@ -1,6 +1,7 @@
 """Read-only summaries of the bundled synthetic CSV."""
 
 import csv
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -27,6 +28,17 @@ def missing_values() -> dict[str, int]:
         column: sum(not (row.get(column) or "").strip() for row in rows)
         for column in columns
     }
+
+
+def category_counts(column: str) -> dict:
+    """Count rows in each category for a sample column and report blanks separately."""
+    columns, rows = _read_sample()
+    if column not in columns:
+        return {"error": "Unknown column", "columns": columns}
+
+    counts = Counter((row.get(column) or "").strip() for row in rows)
+    missing = counts.pop("", 0)
+    return {"column": column, "counts": dict(sorted(counts.items())), "missing": missing}
 
 
 def numeric_summary(column: str) -> dict:

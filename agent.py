@@ -3,7 +3,7 @@
 import argparse
 import math
 
-from csv_tools import missing_values, numeric_summary, row_count
+from csv_tools import category_counts, missing_values, numeric_summary, row_count
 
 
 def build_agent(model):
@@ -11,7 +11,7 @@ def build_agent(model):
 
     return create_agent(
         model=model,
-        tools=[row_count, missing_values, numeric_summary],
+        tools=[row_count, missing_values, numeric_summary, category_counts],
         system_prompt=(
             "Answer questions about the bundled synthetic CSV. Use the CSV tools "
             "for dataset facts, report counts and missing values when relevant, "
