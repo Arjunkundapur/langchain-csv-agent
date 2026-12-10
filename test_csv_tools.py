@@ -1,11 +1,19 @@
 import unittest
 
-from csv_tools import category_counts, missing_values, numeric_summary, row_count
+from csv_tools import category_counts, grouped_numeric_summary, missing_values, numeric_summary, row_count
 
 
 class CsvToolsTest(unittest.TestCase):
     def test_row_count(self):
         self.assertEqual(row_count(), 5)
+
+    def test_grouped_numeric_summary_keeps_empty_groups_and_excludes_missing_keys(self):
+        revenue = grouped_numeric_summary("region", "revenue")
+        self.assertEqual(revenue["groups"]["North"], {"count": 2, "min": 300, "max": 360, "mean": 330})
+        self.assertEqual(revenue["groups"]["East"], {"count": 0, "min": None, "max": None, "mean": None})
+        self.assertEqual(grouped_numeric_summary("orders", "revenue")["missing_group_rows"], 1)
+        self.assertIn("error", grouped_numeric_summary("region", "region"))
+        self.assertIn("error", grouped_numeric_summary("unknown", "revenue"))
 
     def test_category_counts_include_each_region_and_report_blanks_separately(self):
         self.assertEqual(
