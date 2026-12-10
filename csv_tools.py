@@ -53,13 +53,52 @@ def numeric_summary(column: str) -> dict:
         if not value:
             continue
         try:
-            number = Decimal(value)
-        except InvalidOperation:
-            return {"error": f"{column} is not numeric"}
-        if not number.is_finite():
-            return {"error": f"{column} contains a non-finite value"}
-        numbers.append(number)
+            numbers.append(_parse_number(value, column))
+        except ValueError as exc:
+            return {"error": str(exc)}
+    return _summarize_numbers(numbers)
 
+
+def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
+    """Summarize a numeric column per category, excluding blanks and reporting missing groups."""
+    columns, rows = _read_sample()
+    if group_column not in columns or value_column not in columns:
+        return {"error": "Unknown column", "columns": columns}
+
+    values_by_group: dict[str, list[Decimal]] = {}
+    missing_group_rows = 0
+    for row in rows:
+        group = (row.get(group_column) or "").strip()
+        if not group:
+            missing_group_rows += 1
+            continue
+        numbers = values_by_group.setdefault(group, [])
+        value = (row.get(value_column) or "").strip()
+        if value:
+            try:
+                numbers.append(_parse_number(value, value_column))
+            except ValueError as exc:
+                return {"error": str(exc)}
+
+    return {
+        "group_column": group_column,
+        "value_column": value_column,
+        "groups": {group: _summarize_numbers(numbers) for group, numbers in sorted(values_by_group.items())},
+        "missing_group_rows": missing_group_rows,
+    }
+
+
+def _parse_number(value: str, column: str) -> Decimal:
+    try:
+        number = Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError(f"{column} is not numeric") from exc
+    if not number.is_finite():
+        raise ValueError(f"{column} contains a non-finite value")
+    return number
+
+
+def _summarize_numbers(numbers: list[Decimal]) -> dict:
     if not numbers:
         return {"count": 0, "min": None, "max": None, "mean": None}
     return {

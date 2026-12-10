@@ -13,6 +13,22 @@ class ToolCallingTestModel(GenericFakeChatModel):
 
 
 class AgentTest(unittest.TestCase):
+    def test_agent_passes_two_column_arguments_to_the_grouped_tool(self):
+        model = ToolCallingTestModel(
+            messages=iter([
+                AIMessage(content="", tool_calls=[{
+                    "id": "grouped",
+                    "name": "grouped_numeric_summary",
+                    "args": {"group_column": "region", "value_column": "revenue"},
+                }]),
+                AIMessage(content="North's mean revenue was 330."),
+            ]),
+        )
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Revenue by region?"}]})
+        tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
+        self.assertEqual(tool_message.tool_call_id, "grouped")
+        self.assertEqual(json.loads(tool_message.content)["groups"]["North"]["mean"], 330)
+
     def test_agent_can_call_category_counts_with_a_column(self):
         model = ToolCallingTestModel(
             messages=iter([
