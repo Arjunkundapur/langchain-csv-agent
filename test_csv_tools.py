@@ -1,9 +1,16 @@
 import unittest
 
-from csv_tools import category_counts, grouped_numeric_summary, missing_values, numeric_summary, row_count
+from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_summary, row_count
 
 
 class CsvToolsTest(unittest.TestCase):
+    def test_describes_types_and_missing_counts_in_header_order(self):
+        self.assertEqual(describe_columns(), {"row_count": 5, "columns": [
+            {"name": "region", "type": "text", "populated": 5, "missing": 0},
+            {"name": "orders", "type": "numeric", "populated": 4, "missing": 1},
+            {"name": "revenue", "type": "numeric", "populated": 4, "missing": 1},
+        ]})
+
     def test_row_count(self):
         self.assertEqual(row_count(), 5)
 

@@ -25,6 +25,7 @@ python agent.py --model YOUR_LOCAL_MODEL "How many rows are there, and which col
 python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue, excluding blanks?"
 python agent.py --model YOUR_LOCAL_MODEL "How many data rows are there in each region?"
 python agent.py --model YOUR_LOCAL_MODEL "What are the mean and maximum revenue in each region?"
+python agent.py --model YOUR_LOCAL_MODEL "Which columns are numeric, and how many rows have a value in each?"
 ```
 
 The sample has five rows. Revenue averages 265 across the four populated rows. The agent tools read only the bundled `sample.csv`.

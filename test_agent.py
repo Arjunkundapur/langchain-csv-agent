@@ -13,6 +13,16 @@ class ToolCallingTestModel(GenericFakeChatModel):
 
 
 class AgentTest(unittest.TestCase):
+    def test_agent_can_discover_columns_without_guessing_a_name(self):
+        model = ToolCallingTestModel(messages=iter([
+            AIMessage(content="", tool_calls=[{"id": "schema", "name": "describe_columns", "args": {}}]),
+            AIMessage(content="Orders and revenue are numeric."),
+        ]))
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Which columns are numeric?"}]})
+        tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
+        self.assertEqual(tool_message.tool_call_id, "schema")
+        self.assertEqual(json.loads(tool_message.content)["columns"][1]["type"], "numeric")
+
     def test_agent_passes_two_column_arguments_to_the_grouped_tool(self):
         model = ToolCallingTestModel(
             messages=iter([
