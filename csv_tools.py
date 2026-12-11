@@ -30,6 +30,37 @@ def missing_values() -> dict[str, int]:
     }
 
 
+def describe_columns() -> dict:
+    """List sample columns with their observed value types and nonblank counts."""
+    columns, rows = _read_sample()
+    descriptions = []
+    for column in columns:
+        populated = 0
+        numeric = 0
+        for row in rows:
+            value = (row.get(column) or "").strip()
+            if not value:
+                continue
+            populated += 1
+            try:
+                _parse_number(value, column)
+            except ValueError:
+                continue
+            numeric += 1
+
+        if not populated:
+            kind = "empty"
+        elif numeric == populated:
+            kind = "numeric"
+        elif numeric:
+            kind = "mixed"
+        else:
+            kind = "text"
+        descriptions.append({"name": column, "type": kind, "populated": populated, "missing": len(rows) - populated})
+
+    return {"row_count": len(rows), "columns": descriptions}
+
+
 def category_counts(column: str) -> dict:
     """Count rows in each category for a sample column and report blanks separately."""
     columns, rows = _read_sample()
