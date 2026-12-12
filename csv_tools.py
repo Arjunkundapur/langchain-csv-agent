@@ -91,12 +91,13 @@ def numeric_summary(column: str) -> dict:
 
 
 def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
-    """Summarize a numeric column per category, excluding blanks and reporting missing groups."""
+    """Summarize a numeric column per category and count missing values and group keys."""
     columns, rows = _read_sample()
     if group_column not in columns or value_column not in columns:
         return {"error": "Unknown column", "columns": columns}
 
     values_by_group: dict[str, list[Decimal]] = {}
+    missing_by_group: Counter[str] = Counter()
     missing_group_rows = 0
     for row in rows:
         group = (row.get(group_column) or "").strip()
@@ -105,16 +106,21 @@ def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
             continue
         numbers = values_by_group.setdefault(group, [])
         value = (row.get(value_column) or "").strip()
-        if value:
-            try:
-                numbers.append(_parse_number(value, value_column))
-            except ValueError as exc:
-                return {"error": str(exc)}
+        if not value:
+            missing_by_group[group] += 1
+            continue
+        try:
+            numbers.append(_parse_number(value, value_column))
+        except ValueError as exc:
+            return {"error": str(exc)}
 
     return {
         "group_column": group_column,
         "value_column": value_column,
-        "groups": {group: _summarize_numbers(numbers) for group, numbers in sorted(values_by_group.items())},
+        "groups": {
+            group: {**_summarize_numbers(numbers), "missing_value_rows": missing_by_group[group]}
+            for group, numbers in sorted(values_by_group.items())
+        },
         "missing_group_rows": missing_group_rows,
     }
 

@@ -37,7 +37,9 @@ class AgentTest(unittest.TestCase):
         result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Revenue by region?"}]})
         tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
         self.assertEqual(tool_message.tool_call_id, "grouped")
-        self.assertEqual(json.loads(tool_message.content)["groups"]["North"]["mean"], 330)
+        groups = json.loads(tool_message.content)["groups"]
+        self.assertEqual(groups["North"]["mean"], 330)
+        self.assertEqual(groups["East"]["missing_value_rows"], 1)
 
     def test_agent_can_call_category_counts_with_a_column(self):
         model = ToolCallingTestModel(
