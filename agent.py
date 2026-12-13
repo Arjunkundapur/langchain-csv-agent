@@ -44,6 +44,8 @@ def main(argv=None):
     try:
         from httpx import ConnectError, TimeoutException
         from langchain_ollama import ChatOllama
+        from langgraph.errors import GraphRecursionError
+        from ollama import ResponseError
     except ImportError:
         parser.error("Install the local backend with python -m pip install -r requirements-live.txt")
 
@@ -62,6 +64,12 @@ def main(argv=None):
         )
     except ConnectError:
         parser.exit(1, "Could not connect to Ollama. Start the local server and try again.\n")
+    except ResponseError as error:
+        if error.status_code == 404:
+            parser.exit(1, f"Ollama could not find model {args.model!r}. Use ollama list to check the installed model names.\n")
+        parser.exit(1, f"Ollama rejected the request (HTTP {error.status_code}). Check the model and server logs.\n")
+    except GraphRecursionError:
+        parser.exit(1, "The agent reached its tool-call limit. Try a narrower question.\n")
     print(result["messages"][-1].text)
 
 
