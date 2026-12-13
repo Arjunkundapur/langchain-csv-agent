@@ -6,8 +6,15 @@ import unittest
 from unittest.mock import Mock, patch
 
 from httpx import ConnectError, ReadTimeout
+from langgraph.errors import GraphRecursionError
 
 from agent import main
+
+
+class StubOllamaResponseError(Exception):
+    def __init__(self, status_code):
+        super().__init__(f"HTTP {status_code}")
+        self.status_code = status_code
 
 
 class CliTest(unittest.TestCase):
@@ -24,12 +31,23 @@ class CliTest(unittest.TestCase):
     def test_reports_unreachable_ollama_with_the_default_timeout(self):
         self.check_failure(ConnectError("connection refused"), [], 120, "Start the local server")
 
+    def test_reports_a_missing_model_with_a_local_recovery_command(self):
+        self.check_failure(StubOllamaResponseError(404), [], 120, "could not find model 'local'. Use ollama list")
+
+    def test_reports_other_ollama_response_errors(self):
+        self.check_failure(StubOllamaResponseError(500), [], 120, "Ollama rejected the request (HTTP 500)")
+
+    def test_reports_a_tool_call_loop_exhausting_the_step_limit(self):
+        self.check_failure(GraphRecursionError("step limit"), [], 120, "reached its tool-call limit")
+
     def check_failure(self, exception, options, timeout, expected):
         model = types.ModuleType("langchain_ollama")
         model.ChatOllama = Mock()
+        ollama = types.ModuleType("ollama")
+        ollama.ResponseError = StubOllamaResponseError
         diagnostics = io.StringIO()
         with (
-            patch.dict(sys.modules, {"langchain_ollama": model}),
+            patch.dict(sys.modules, {"langchain_ollama": model, "ollama": ollama}),
             patch("agent.build_agent") as build_agent,
             contextlib.redirect_stderr(diagnostics),
         ):
