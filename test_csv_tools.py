@@ -18,10 +18,10 @@ class CsvToolsTest(unittest.TestCase):
     def test_grouped_numeric_summary_keeps_empty_groups_and_excludes_missing_keys(self):
         revenue = grouped_numeric_summary("region", "revenue")
         self.assertEqual(revenue["groups"]["North"], {
-            "count": 2, "min": 300, "max": 360, "mean": 330, "missing_value_rows": 0,
+            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330, "missing_value_rows": 0,
         })
         self.assertEqual(revenue["groups"]["East"], {
-            "count": 0, "min": None, "max": None, "mean": None, "missing_value_rows": 1,
+            "count": 0, "total": None, "min": None, "max": None, "mean": None, "missing_value_rows": 1,
         })
         self.assertEqual(grouped_numeric_summary("orders", "revenue")["missing_group_rows"], 1)
         self.assertIn("error", grouped_numeric_summary("region", "region"))
@@ -36,7 +36,7 @@ class CsvToolsTest(unittest.TestCase):
         with patch("csv_tools._read_sample", return_value=(["region", "revenue"], rows)):
             summary = grouped_numeric_summary("region", "revenue")
         self.assertEqual(summary["groups"]["North"], {
-            "count": 1, "min": 0, "max": 0, "mean": 0, "missing_value_rows": 1,
+            "count": 1, "total": 0, "min": 0, "max": 0, "mean": 0, "missing_value_rows": 1,
         })
         self.assertEqual(summary["missing_group_rows"], 1)
 
@@ -54,7 +54,9 @@ class CsvToolsTest(unittest.TestCase):
         self.assertEqual(missing_values(), {"region": 0, "orders": 1, "revenue": 1})
 
     def test_aggregates_exclude_blanks(self):
-        self.assertEqual(numeric_summary("revenue"), {"count": 4, "min": 160, "max": 360, "mean": 265})
+        self.assertEqual(numeric_summary("revenue"), {
+            "count": 4, "total": 1060, "min": 160, "max": 360, "mean": 265,
+        })
 
     def test_unknown_and_nonnumeric_columns_return_errors(self):
         self.assertIn("error", numeric_summary("missing"))

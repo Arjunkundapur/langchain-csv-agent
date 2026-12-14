@@ -31,14 +31,15 @@ class AgentTest(unittest.TestCase):
                     "name": "grouped_numeric_summary",
                     "args": {"group_column": "region", "value_column": "revenue"},
                 }]),
-                AIMessage(content="North's mean revenue was 330."),
+                AIMessage(content="North's total revenue was 660."),
             ]),
         )
-        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Revenue by region?"}]})
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Total revenue by region?"}]})
         tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
         self.assertEqual(tool_message.tool_call_id, "grouped")
         groups = json.loads(tool_message.content)["groups"]
-        self.assertEqual(groups["North"]["mean"], 330)
+        self.assertEqual(groups["North"]["total"], 660)
+        self.assertIsNone(groups["East"]["total"])
         self.assertEqual(groups["East"]["missing_value_rows"], 1)
 
     def test_agent_can_call_category_counts_with_a_column(self):
