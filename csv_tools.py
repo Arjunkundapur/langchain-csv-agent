@@ -73,7 +73,7 @@ def category_counts(column: str) -> dict:
 
 
 def numeric_summary(column: str) -> dict:
-    """Return count, min, max, and mean for a numeric sample column, excluding blanks."""
+    """Return count, total, min, max, and mean for a numeric sample column, excluding blanks."""
     columns, rows = _read_sample()
     if column not in columns:
         return {"error": "Unknown column", "columns": columns}
@@ -91,7 +91,7 @@ def numeric_summary(column: str) -> dict:
 
 
 def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
-    """Summarize a numeric column per category and count missing values and group keys."""
+    """Return numeric totals and other summary statistics by category, with blank counts."""
     columns, rows = _read_sample()
     if group_column not in columns or value_column not in columns:
         return {"error": "Unknown column", "columns": columns}
@@ -137,10 +137,12 @@ def _parse_number(value: str, column: str) -> Decimal:
 
 def _summarize_numbers(numbers: list[Decimal]) -> dict:
     if not numbers:
-        return {"count": 0, "min": None, "max": None, "mean": None}
+        return {"count": 0, "total": None, "min": None, "max": None, "mean": None}
+    total = sum(numbers)
     return {
         "count": len(numbers),
+        "total": float(total),
         "min": float(min(numbers)),
         "max": float(max(numbers)),
-        "mean": float(sum(numbers) / len(numbers)),
+        "mean": float(total / len(numbers)),
     }
