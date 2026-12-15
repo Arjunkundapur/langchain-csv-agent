@@ -61,3 +61,20 @@ class CsvToolsTest(unittest.TestCase):
     def test_unknown_and_nonnumeric_columns_return_errors(self):
         self.assertIn("error", numeric_summary("missing"))
         self.assertIn("error", numeric_summary("region"))
+
+    def test_numeric_summary_filters_exact_values_and_distinguishes_blank_values_from_no_matches(self):
+        north = numeric_summary("revenue", filter_column="region", filter_value=" North ")
+        self.assertEqual(north, {
+            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330,
+            "filter": {"column": "region", "value": "North"}, "matched_rows": 2,
+        })
+        east = numeric_summary("revenue", filter_column="region", filter_value="East")
+        self.assertEqual((east["matched_rows"], east["count"], east["total"]), (1, 0, None))
+        unmatched = numeric_summary("revenue", filter_column="region", filter_value="north")
+        self.assertEqual((unmatched["matched_rows"], unmatched["count"]), (0, 0))
+        self.assertEqual(numeric_summary("revenue", filter_column="orders", filter_value="")["total"], 240)
+
+    def test_numeric_summary_rejects_incomplete_and_unknown_filters(self):
+        self.assertIn("error", numeric_summary("revenue", filter_column="region"))
+        self.assertIn("error", numeric_summary("revenue", filter_value="North"))
+        self.assertIn("error", numeric_summary("revenue", filter_column="unknown", filter_value="North"))

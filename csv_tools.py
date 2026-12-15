@@ -72,11 +72,19 @@ def category_counts(column: str) -> dict:
     return {"column": column, "counts": dict(sorted(counts.items())), "missing": missing}
 
 
-def numeric_summary(column: str) -> dict:
-    """Return count, total, min, max, and mean for a numeric sample column, excluding blanks."""
+def numeric_summary(
+    column: str, *, filter_column: str | None = None, filter_value: str | None = None,
+) -> dict:
+    """Summarize nonblank numeric values, optionally matching a filter column and exact value."""
     columns, rows = _read_sample()
-    if column not in columns:
+    if (filter_column is None) != (filter_value is None):
+        return {"error": "Supply both filter_column and filter_value"}
+    if column not in columns or (filter_column is not None and filter_column not in columns):
         return {"error": "Unknown column", "columns": columns}
+
+    if filter_column is not None and filter_value is not None:
+        filter_value = filter_value.strip()
+        rows = [row for row in rows if (row.get(filter_column) or "").strip() == filter_value]
 
     numbers = []
     for row in rows:
@@ -87,7 +95,11 @@ def numeric_summary(column: str) -> dict:
             numbers.append(_parse_number(value, column))
         except ValueError as exc:
             return {"error": str(exc)}
-    return _summarize_numbers(numbers)
+    summary = _summarize_numbers(numbers)
+    if filter_column is not None:
+        summary["filter"] = {"column": filter_column, "value": filter_value}
+        summary["matched_rows"] = len(rows)
+    return summary
 
 
 def grouped_numeric_summary(group_column: str, value_column: str) -> dict:

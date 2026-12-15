@@ -23,11 +23,12 @@ Start Ollama and install a model that supports tool calling. Then install the op
 python -m pip install -r requirements-live.txt
 python agent.py --model YOUR_LOCAL_MODEL "How many rows are there, and which columns have missing values?"
 python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue, excluding blanks?"
+python agent.py --model YOUR_LOCAL_MODEL "What is the average revenue for North?"
 python agent.py --model YOUR_LOCAL_MODEL "How many data rows are there in each region?"
 python agent.py --model YOUR_LOCAL_MODEL "What is the total revenue in each region?"
 python agent.py --model YOUR_LOCAL_MODEL "Which columns are numeric, and how many rows have a value in each?"
 ```
 
-The sample has five rows. Revenue totals 1,060 and averages 265 across the four populated rows. A total is unavailable when there are no numeric values. Grouped summaries report the number of numeric values and blank values for each category, plus a separate count of rows with a blank category. The agent tools read only the bundled `sample.csv`.
+The sample has five rows. Revenue totals 1,060 and averages 265 across the four populated rows. A total is unavailable when there are no numeric values. A numeric summary can filter on one column using a case-sensitive exact value and reports how many rows matched. Grouped summaries report the number of numeric values and blank values for each category, plus a separate count of rows with a blank category. The agent tools read only the bundled `sample.csv`.
 
 Ollama HTTP operations time out after 120 seconds by default. For a slow first model load, pass a larger value with `--timeout`, such as `--timeout 180`. If the CLI cannot connect, start the local Ollama server and try again.

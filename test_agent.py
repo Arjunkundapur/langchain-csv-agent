@@ -42,6 +42,20 @@ class AgentTest(unittest.TestCase):
         self.assertIsNone(groups["East"]["total"])
         self.assertEqual(groups["East"]["missing_value_rows"], 1)
 
+    def test_agent_passes_an_exact_category_filter_to_the_numeric_tool(self):
+        model = ToolCallingTestModel(messages=iter([
+            AIMessage(content="", tool_calls=[{
+                "id": "filtered",
+                "name": "numeric_summary",
+                "args": {"column": "revenue", "filter_column": "region", "filter_value": "North"},
+            }]),
+            AIMessage(content="North's average revenue was 330."),
+        ]))
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Average revenue for North?"}]})
+        tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
+        summary = json.loads(tool_message.content)
+        self.assertEqual((summary["mean"], summary["matched_rows"]), (330, 2))
+
     def test_agent_can_call_category_counts_with_a_column(self):
         model = ToolCallingTestModel(
             messages=iter([
