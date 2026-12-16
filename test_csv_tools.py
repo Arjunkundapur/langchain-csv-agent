@@ -18,10 +18,10 @@ class CsvToolsTest(unittest.TestCase):
     def test_grouped_numeric_summary_keeps_empty_groups_and_excludes_missing_keys(self):
         revenue = grouped_numeric_summary("region", "revenue")
         self.assertEqual(revenue["groups"]["North"], {
-            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330, "missing_value_rows": 0,
+            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330, "median": 330, "missing_value_rows": 0,
         })
         self.assertEqual(revenue["groups"]["East"], {
-            "count": 0, "total": None, "min": None, "max": None, "mean": None, "missing_value_rows": 1,
+            "count": 0, "total": None, "min": None, "max": None, "mean": None, "median": None, "missing_value_rows": 1,
         })
         self.assertEqual(grouped_numeric_summary("orders", "revenue")["missing_group_rows"], 1)
         self.assertIn("error", grouped_numeric_summary("region", "region"))
@@ -36,7 +36,7 @@ class CsvToolsTest(unittest.TestCase):
         with patch("csv_tools._read_sample", return_value=(["region", "revenue"], rows)):
             summary = grouped_numeric_summary("region", "revenue")
         self.assertEqual(summary["groups"]["North"], {
-            "count": 1, "total": 0, "min": 0, "max": 0, "mean": 0, "missing_value_rows": 1,
+            "count": 1, "total": 0, "min": 0, "max": 0, "mean": 0, "median": 0, "missing_value_rows": 1,
         })
         self.assertEqual(summary["missing_group_rows"], 1)
 
@@ -55,7 +55,7 @@ class CsvToolsTest(unittest.TestCase):
 
     def test_aggregates_exclude_blanks(self):
         self.assertEqual(numeric_summary("revenue"), {
-            "count": 4, "total": 1060, "min": 160, "max": 360, "mean": 265,
+            "count": 4, "total": 1060, "min": 160, "max": 360, "mean": 265, "median": 270,
         })
 
     def test_unknown_and_nonnumeric_columns_return_errors(self):
@@ -65,7 +65,7 @@ class CsvToolsTest(unittest.TestCase):
     def test_numeric_summary_filters_exact_values_and_distinguishes_blank_values_from_no_matches(self):
         north = numeric_summary("revenue", filter_column="region", filter_value=" North ")
         self.assertEqual(north, {
-            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330,
+            "count": 2, "total": 660, "min": 300, "max": 360, "mean": 330, "median": 330,
             "filter": {"column": "region", "value": "North"}, "matched_rows": 2,
         })
         east = numeric_summary("revenue", filter_column="region", filter_value="East")

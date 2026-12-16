@@ -4,6 +4,7 @@ import csv
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from statistics import median
 
 
 SAMPLE = Path(__file__).with_name("sample.csv")
@@ -75,7 +76,7 @@ def category_counts(column: str) -> dict:
 def numeric_summary(
     column: str, *, filter_column: str | None = None, filter_value: str | None = None,
 ) -> dict:
-    """Summarize nonblank numeric values, optionally matching a filter column and exact value."""
+    """Return numeric statistics including mean and median, optionally filtered by an exact value."""
     columns, rows = _read_sample()
     if (filter_column is None) != (filter_value is None):
         return {"error": "Supply both filter_column and filter_value"}
@@ -149,7 +150,7 @@ def _parse_number(value: str, column: str) -> Decimal:
 
 def _summarize_numbers(numbers: list[Decimal]) -> dict:
     if not numbers:
-        return {"count": 0, "total": None, "min": None, "max": None, "mean": None}
+        return {"count": 0, "total": None, "min": None, "max": None, "mean": None, "median": None}
     total = sum(numbers)
     return {
         "count": len(numbers),
@@ -157,4 +158,5 @@ def _summarize_numbers(numbers: list[Decimal]) -> dict:
         "min": float(min(numbers)),
         "max": float(max(numbers)),
         "mean": float(total / len(numbers)),
+        "median": float(median(numbers)),
     }
