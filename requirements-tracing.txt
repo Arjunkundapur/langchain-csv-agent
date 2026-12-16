@@ -1,0 +1,2 @@
+-r requirements-live.txt
+langfuse>=5,<6

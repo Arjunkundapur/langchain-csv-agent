@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import sys
 import types
 import unittest
@@ -40,6 +41,36 @@ class CliTest(unittest.TestCase):
     def test_reports_a_tool_call_loop_exhausting_the_step_limit(self):
         self.check_failure(GraphRecursionError("step limit"), [], 120, "reached its tool-call limit")
 
+    def test_langfuse_is_opt_in_and_flushes_after_invocation(self):
+        ollama_backend = types.ModuleType("langchain_ollama")
+        ollama_backend.ChatOllama = Mock()
+        ollama = types.ModuleType("ollama")
+        ollama.ResponseError = StubOllamaResponseError
+        langfuse = types.ModuleType("langfuse")
+        langfuse.get_client = Mock()
+        integration = types.ModuleType("langfuse.langchain")
+        integration.CallbackHandler = Mock()
+        modules = {
+            "langchain_ollama": ollama_backend, "ollama": ollama,
+            "langfuse": langfuse, "langfuse.langchain": integration,
+        }
+        keys = {"LANGFUSE_PUBLIC_KEY": "test-public", "LANGFUSE_SECRET_KEY": "test-secret"}
+        stdout = io.StringIO()
+        with (
+            patch.dict(sys.modules, modules), patch.dict(os.environ, keys),
+            patch("agent.build_workflow") as build_workflow, contextlib.redirect_stdout(stdout),
+        ):
+            invoke = build_workflow.return_value.invoke
+            invoke.return_value = {"answer": "Five rows."}
+            main(["--model", "local", "How many rows?"])
+            self.assertNotIn("callbacks", invoke.call_args.kwargs["config"])
+            langfuse.get_client.assert_not_called()
+
+            main(["--model", "local", "--langfuse", "How many rows?"])
+            self.assertEqual(invoke.call_args.kwargs["config"]["callbacks"], [integration.CallbackHandler.return_value])
+            langfuse.get_client.return_value.flush.assert_called_once_with()
+        self.assertEqual(stdout.getvalue().splitlines(), ["Five rows.", "Five rows."])
+
     def check_failure(self, exception, options, timeout, expected):
         model = types.ModuleType("langchain_ollama")
         model.ChatOllama = Mock()
@@ -48,10 +79,10 @@ class CliTest(unittest.TestCase):
         diagnostics = io.StringIO()
         with (
             patch.dict(sys.modules, {"langchain_ollama": model, "ollama": ollama}),
-            patch("agent.build_agent") as build_agent,
+            patch("agent.build_workflow") as build_workflow,
             contextlib.redirect_stderr(diagnostics),
         ):
-            build_agent.return_value.invoke.side_effect = exception
+            build_workflow.return_value.invoke.side_effect = exception
             with self.assertRaises(SystemExit) as error:
                 main(["--model", "local", *options, "How many rows?"])
         self.assertEqual(error.exception.code, 1)

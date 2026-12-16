@@ -2,8 +2,16 @@
 
 import argparse
 import math
+import os
+import sys
+
+from langgraph.graph import END, START, MessagesState, StateGraph
 
 from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_summary, row_count
+
+
+class CsvWorkflowState(MessagesState):
+    answer: str
 
 
 def build_agent(model):
@@ -19,6 +27,21 @@ def build_agent(model):
             "and explain when the available tools cannot answer a question."
         ),
     )
+
+
+def finalize_answer(state: CsvWorkflowState):
+    answer = state["messages"][-1].text.strip()
+    return {"answer": answer or "The model returned no text answer."}
+
+
+def build_workflow(model):
+    graph = StateGraph(CsvWorkflowState)
+    graph.add_node("csv_agent", build_agent(model))
+    graph.add_node("finalize_answer", finalize_answer)
+    graph.add_edge(START, "csv_agent")
+    graph.add_edge("csv_agent", "finalize_answer")
+    graph.add_edge("finalize_answer", END)
+    return graph.compile()
 
 
 def positive_timeout(value):
@@ -38,8 +61,12 @@ def main(argv=None):
         "--timeout", type=positive_timeout, default=120,
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
     )
+    parser.add_argument("--langfuse", action="store_true", help="Send traces to the configured Langfuse project")
     parser.add_argument("question")
     args = parser.parse_args(argv)
+    question = args.question.strip()
+    if not question:
+        parser.error("Enter a question about the sample CSV.")
 
     try:
         from httpx import ConnectError, TimeoutException
@@ -49,13 +76,26 @@ def main(argv=None):
     except ImportError:
         parser.error("Install the local backend with python -m pip install -r requirements-live.txt")
 
-    agent = build_agent(
+    config = {"recursion_limit": 12, "run_name": "csv-question"}
+    langfuse = None
+    if args.langfuse:
+        if not all(os.getenv(key, "").strip() for key in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")):
+            parser.error("Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to enable tracing.")
+        try:
+            from langfuse import get_client
+            from langfuse.langchain import CallbackHandler
+        except ImportError:
+            parser.error("Install tracing with python -m pip install -r requirements-tracing.txt")
+        langfuse = get_client()
+        config["callbacks"] = [CallbackHandler()]
+
+    workflow = build_workflow(
         ChatOllama(model=args.model, temperature=0, client_kwargs={"timeout": args.timeout}),
     )
     try:
-        result = agent.invoke(
-            {"messages": [{"role": "user", "content": args.question}]},
-            config={"recursion_limit": 12},
+        result = workflow.invoke(
+            {"messages": [{"role": "user", "content": question}]},
+            config=config,
         )
     except TimeoutException:
         parser.exit(
@@ -70,7 +110,13 @@ def main(argv=None):
         parser.exit(1, f"Ollama rejected the request (HTTP {error.status_code}). Check the model and server logs.\n")
     except GraphRecursionError:
         parser.exit(1, "The agent reached its tool-call limit. Try a narrower question.\n")
-    print(result["messages"][-1].text)
+    finally:
+        if langfuse is not None:
+            try:
+                langfuse.flush()
+            except Exception:
+                print("Could not flush the Langfuse trace.", file=sys.stderr)
+    print(result["answer"])
 
 
 if __name__ == "__main__":
