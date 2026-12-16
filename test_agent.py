@@ -4,7 +4,7 @@ import unittest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 
-from agent import build_agent
+from agent import build_agent, build_workflow
 
 
 class ToolCallingTestModel(GenericFakeChatModel):
@@ -84,3 +84,13 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(tool_messages[0].tool_call_id, "count")
         self.assertEqual(tool_messages[0].content, "5")
         self.assertEqual(result["messages"][-1].content, "The sample has 5 rows.")
+
+    def test_workflow_finalizes_an_answer_after_a_tool_call(self):
+        model = ToolCallingTestModel(messages=iter([
+            AIMessage(content="", tool_calls=[{"id": "count", "name": "row_count", "args": {}}]),
+            AIMessage(content="The sample has 5 rows."),
+        ]))
+        workflow = build_workflow(model)
+        result = workflow.invoke({"messages": [{"role": "user", "content": "How many rows?"}]})
+        self.assertEqual(result["answer"], "The sample has 5 rows.")
+        self.assertEqual([m.content for m in result["messages"] if isinstance(m, ToolMessage)], ["5"])

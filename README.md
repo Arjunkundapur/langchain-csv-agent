@@ -1,6 +1,6 @@
 # LangChain CSV Agent
 
-A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. It can count rows, find blank cells, count rows by category, and summarize numeric columns across the full sample or by category.
+A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. A LangGraph workflow runs the agent as a subgraph, then extracts the final answer for the CLI. The agent can count rows, find blank cells, count rows by category, and summarize numeric columns across the full sample or by category.
 
 ## Setup and tests
 
@@ -32,3 +32,19 @@ python agent.py --model YOUR_LOCAL_MODEL "Which columns are numeric, and how man
 The sample has five rows. Revenue totals 1,060 across the four populated rows, with a mean of 265 and a median of 270. A total is unavailable when there are no numeric values. A numeric summary can filter on one column using a case-sensitive exact value and reports how many rows matched. Grouped summaries report the number of numeric values and blank values for each category, plus a separate count of rows with a blank category. The agent tools read only the bundled `sample.csv`.
 
 Ollama HTTP operations time out after 120 seconds by default. For a slow first model load, pass a larger value with `--timeout`, such as `--timeout 180`. If the CLI cannot connect, start the local Ollama server and try again.
+
+## Optional Langfuse tracing
+
+Tracing is off by default. To enable it, use Python 3.11 or later and install the optional dependencies:
+
+```sh
+python -m pip install -r requirements-tracing.txt
+```
+
+Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in your shell using your project settings. Set `LANGFUSE_BASE_URL` to the URL for your cloud region or self-hosted instance. If you omit it, the SDK uses its default endpoint. Keep credentials out of source control.
+
+```sh
+python agent.py --langfuse --model YOUR_LOCAL_MODEL "What is the median revenue for North?"
+```
+
+This sends the question, model messages, and tool inputs and outputs to the configured Langfuse project. Ollama still generates answers locally. Open the `csv-question` trace in Langfuse to review the graph and tool spans.
