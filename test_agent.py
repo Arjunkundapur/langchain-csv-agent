@@ -49,12 +49,12 @@ class AgentTest(unittest.TestCase):
                 "name": "numeric_summary",
                 "args": {"column": "revenue", "filter_column": "region", "filter_value": "North"},
             }]),
-            AIMessage(content="North's average revenue was 330."),
+            AIMessage(content="North's median revenue was 330."),
         ]))
-        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Average revenue for North?"}]})
+        result = build_agent(model).invoke({"messages": [{"role": "user", "content": "Median revenue for North?"}]})
         tool_message = next(message for message in result["messages"] if isinstance(message, ToolMessage))
         summary = json.loads(tool_message.content)
-        self.assertEqual((summary["mean"], summary["matched_rows"]), (330, 2))
+        self.assertEqual((summary["median"], summary["matched_rows"]), (330, 2))
 
     def test_agent_can_call_category_counts_with_a_column(self):
         model = ToolCallingTestModel(
