@@ -93,4 +93,10 @@ class AgentTest(unittest.TestCase):
         workflow = build_workflow(model)
         result = workflow.invoke({"messages": [{"role": "user", "content": "How many rows?"}]})
         self.assertEqual(result["answer"], "The sample has 5 rows.")
+        self.assertEqual(result["tools_used"], [{"name": "row_count", "status": "success"}])
         self.assertEqual([m.content for m in result["messages"] if isinstance(m, ToolMessage)], ["5"])
+
+    def test_workflow_reports_no_tool_evidence_for_a_direct_answer(self):
+        model = ToolCallingTestModel(messages=iter([AIMessage(content="Please ask a question about the sample.")]))
+        result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "Hello"}]})
+        self.assertEqual(result["tools_used"], [])

@@ -1,17 +1,26 @@
 """Ask a tool-capable local model questions about sample.csv."""
 
 import argparse
+import json
 import math
 import os
 import sys
 
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langchain_core.messages import ToolMessage
+from typing_extensions import TypedDict
 
 from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_summary, row_count
 
 
+class ToolEvidence(TypedDict):
+    name: str
+    status: str
+
+
 class CsvWorkflowState(MessagesState):
     answer: str
+    tools_used: list[ToolEvidence]
 
 
 def build_agent(model):
@@ -31,7 +40,12 @@ def build_agent(model):
 
 def finalize_answer(state: CsvWorkflowState):
     answer = state["messages"][-1].text.strip()
-    return {"answer": answer or "The model returned no text answer."}
+    tools_used: list[ToolEvidence] = [
+        {"name": message.name, "status": message.status}
+        for message in state["messages"]
+        if isinstance(message, ToolMessage) and message.name
+    ]
+    return {"answer": answer or "The model returned no text answer.", "tools_used": tools_used}
 
 
 def build_workflow(model):
@@ -62,6 +76,7 @@ def main(argv=None):
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
     )
     parser.add_argument("--langfuse", action="store_true", help="Send traces to the configured Langfuse project")
+    parser.add_argument("--json", action="store_true", help="Print the answer and executed tool names and statuses as JSON")
     parser.add_argument("question")
     args = parser.parse_args(argv)
     question = args.question.strip()
@@ -116,7 +131,10 @@ def main(argv=None):
                 langfuse.flush()
             except Exception:
                 print("Could not flush the Langfuse trace.", file=sys.stderr)
-    print(result["answer"])
+    if args.json:
+        print(json.dumps({"answer": result["answer"], "tools_used": result["tools_used"]}, ensure_ascii=False))
+    else:
+        print(result["answer"])
 
 
 if __name__ == "__main__":

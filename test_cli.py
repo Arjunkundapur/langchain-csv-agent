@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import sys
 import types
@@ -61,7 +62,10 @@ class CliTest(unittest.TestCase):
             patch("agent.build_workflow") as build_workflow, contextlib.redirect_stdout(stdout),
         ):
             invoke = build_workflow.return_value.invoke
-            invoke.return_value = {"answer": "Five rows."}
+            invoke.return_value = {
+                "answer": "Five rows.",
+                "tools_used": [{"name": "row_count", "status": "success"}],
+            }
             main(["--model", "local", "How many rows?"])
             self.assertNotIn("callbacks", invoke.call_args.kwargs["config"])
             langfuse.get_client.assert_not_called()
@@ -69,7 +73,10 @@ class CliTest(unittest.TestCase):
             main(["--model", "local", "--langfuse", "How many rows?"])
             self.assertEqual(invoke.call_args.kwargs["config"]["callbacks"], [integration.CallbackHandler.return_value])
             langfuse.get_client.return_value.flush.assert_called_once_with()
-        self.assertEqual(stdout.getvalue().splitlines(), ["Five rows.", "Five rows."])
+            main(["--model", "local", "--json", "How many rows?"])
+        plain, traced, structured = stdout.getvalue().splitlines()
+        self.assertEqual((plain, traced), ("Five rows.", "Five rows."))
+        self.assertEqual(json.loads(structured), invoke.return_value)
 
     def check_failure(self, exception, options, timeout, expected):
         model = types.ModuleType("langchain_ollama")
