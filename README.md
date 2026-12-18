@@ -27,9 +27,12 @@ python agent.py --model YOUR_LOCAL_MODEL "What is the median revenue for North?"
 python agent.py --model YOUR_LOCAL_MODEL "How many data rows are there in each region?"
 python agent.py --model YOUR_LOCAL_MODEL "What is the total revenue in each region?"
 python agent.py --model YOUR_LOCAL_MODEL "Which columns are numeric, and how many rows have a value in each?"
+python agent.py --json --model YOUR_LOCAL_MODEL "How many rows are there?"
 ```
 
 The sample has five rows. Revenue totals 1,060 across the four populated rows, with a mean of 265 and a median of 270. A total is unavailable when there are no numeric values. A numeric summary can filter on one column using a case-sensitive exact value and reports how many rows matched. Grouped summaries report the number of numeric values and blank values for each category, plus a separate count of rows with a blank category. The agent tools read only the bundled `sample.csv`.
+
+JSON mode prints the answer and an ordered list of executed tool names and execution statuses. The list is empty when the workflow completes without a tool call. This output is local and works with or without Langfuse.
 
 Ollama HTTP operations time out after 120 seconds by default. For a slow first model load, pass a larger value with `--timeout`, such as `--timeout 180`. If the CLI cannot connect, start the local Ollama server and try again.
 
