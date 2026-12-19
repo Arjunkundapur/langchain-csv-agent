@@ -74,9 +74,17 @@ class CliTest(unittest.TestCase):
             self.assertEqual(invoke.call_args.kwargs["config"]["callbacks"], [integration.CallbackHandler.return_value])
             langfuse.get_client.return_value.flush.assert_called_once_with()
             main(["--model", "local", "--json", "How many rows?"])
-        plain, traced, structured = stdout.getvalue().splitlines()
+            with contextlib.redirect_stderr(io.StringIO()) as warning:
+                integration.CallbackHandler.side_effect = RuntimeError("internal details")
+                main(["--model", "local", "--langfuse", "--json", "How many rows?"])
+            self.assertNotIn("callbacks", invoke.call_args.kwargs["config"])
+            self.assertIn("Could not initialize Langfuse tracing", warning.getvalue())
+            self.assertNotIn("internal details", warning.getvalue())
+            langfuse.get_client.return_value.flush.assert_called_once_with()
+        plain, traced, structured, fallback = stdout.getvalue().splitlines()
         self.assertEqual((plain, traced), ("Five rows.", "Five rows."))
         self.assertEqual(json.loads(structured), invoke.return_value)
+        self.assertEqual(json.loads(fallback), invoke.return_value)
 
     def check_failure(self, exception, options, timeout, expected):
         model = types.ModuleType("langchain_ollama")

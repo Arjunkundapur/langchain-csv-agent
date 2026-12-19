@@ -51,3 +51,5 @@ python agent.py --langfuse --model YOUR_LOCAL_MODEL "What is the median revenue 
 ```
 
 This sends the question, model messages, and tool inputs and outputs to the configured Langfuse project. Ollama still generates answers locally. Open the `csv-question` trace in Langfuse to review the graph and tool spans.
+
+If the installed tracing client fails during initialization, the CLI prints a warning to standard error and continues with the local answer. JSON output stays on standard output.
