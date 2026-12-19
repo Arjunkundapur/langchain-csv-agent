@@ -101,8 +101,14 @@ def main(argv=None):
             from langfuse.langchain import CallbackHandler
         except ImportError:
             parser.error("Install tracing with python -m pip install -r requirements-tracing.txt")
-        langfuse = get_client()
-        config["callbacks"] = [CallbackHandler()]
+        try:
+            client = get_client()
+            handler = CallbackHandler()
+        except Exception:
+            print("Could not initialize Langfuse tracing. Continuing with the local workflow.", file=sys.stderr)
+        else:
+            langfuse = client
+            config["callbacks"] = [handler]
 
     workflow = build_workflow(
         ChatOllama(model=args.model, temperature=0, client_kwargs={"timeout": args.timeout}),
