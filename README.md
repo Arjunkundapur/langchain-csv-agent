@@ -15,6 +15,8 @@ python -m unittest -v
 
 The tests use a deterministic chat model and need no model server or API key. To test only the CSV functions with the Python standard library, run `python -m unittest -v test_csv_tools`.
 
+Run `python agent.py --schema` to inspect the bundled file offline. The JSON output includes row count, column names, observed types, and missing-value counts. This mode needs only the base dependencies.
+
 ## Use an Ollama model locally
 
 Start Ollama and install a model that supports tool calling. Then install the optional integration and pass your local model name.
