@@ -70,16 +70,24 @@ def positive_timeout(value):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, help="Locally installed Ollama model with tool calling")
+    parser.add_argument("--model", help="Locally installed Ollama model with tool calling")
+    parser.add_argument("--schema", action="store_true", help="Print the bundled CSV schema locally as JSON")
     parser.add_argument(
         "--timeout", type=positive_timeout, default=120,
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
     )
     parser.add_argument("--langfuse", action="store_true", help="Send traces to the configured Langfuse project")
     parser.add_argument("--json", action="store_true", help="Print the answer and executed tool names and statuses as JSON")
-    parser.add_argument("question")
+    parser.add_argument("question", nargs="?")
     args = parser.parse_args(argv)
-    question = args.question.strip()
+    if args.schema:
+        if args.question is not None or args.model is not None or args.langfuse:
+            parser.error("--schema runs on its own without a question, model, or tracing.")
+        print(json.dumps(describe_columns(), ensure_ascii=False))
+        return
+    if not args.model:
+        parser.error("--model is required to ask a question.")
+    question = (args.question or "").strip()
     if not question:
         parser.error("Enter a question about the sample CSV.")
 

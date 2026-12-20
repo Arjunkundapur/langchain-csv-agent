@@ -20,6 +20,21 @@ class StubOllamaResponseError(Exception):
 
 
 class CliTest(unittest.TestCase):
+    def test_schema_lists_columns_without_loading_a_model_backend(self):
+        stdout = io.StringIO()
+        with patch.dict(sys.modules, {"langchain_ollama": None}), contextlib.redirect_stdout(stdout):
+            main(["--schema"])
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(payload["row_count"], 5)
+        self.assertEqual([column["name"] for column in payload["columns"]], ["region", "orders", "revenue"])
+
+    def test_schema_rejects_tracing_and_questions_require_a_model(self):
+        for options in (["--schema", "--langfuse"], ["--schema", "How many rows?"], ["How many rows?"]):
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    main(options)
+                self.assertEqual(error.exception.code, 2)
+
     def test_rejects_nonpositive_and_nonfinite_timeouts(self):
         for timeout in ("0", "-1", "nan", "inf"):
             with self.subTest(timeout=timeout), contextlib.redirect_stderr(io.StringIO()):
