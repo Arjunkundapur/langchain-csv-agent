@@ -71,7 +71,9 @@ def positive_timeout(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", help="Locally installed Ollama model with tool calling")
-    parser.add_argument("--schema", action="store_true", help="Print the bundled CSV schema locally as JSON")
+    offline = parser.add_mutually_exclusive_group()
+    offline.add_argument("--schema", action="store_true", help="Print the bundled CSV schema locally as JSON")
+    offline.add_argument("--profile", metavar="COLUMN", help="Print numeric statistics for a bundled CSV column")
     parser.add_argument(
         "--timeout", type=positive_timeout, default=120,
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
@@ -80,10 +82,13 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="Print the answer and executed tool names and statuses as JSON")
     parser.add_argument("question", nargs="?")
     args = parser.parse_args(argv)
-    if args.schema:
+    if args.schema or args.profile is not None:
         if args.question is not None or args.model is not None or args.langfuse:
-            parser.error("--schema runs on its own without a question, model, or tracing.")
-        print(json.dumps(describe_columns(), ensure_ascii=False))
+            parser.error("Offline inspection runs without a question, model, or tracing.")
+        result = describe_columns() if args.schema else numeric_summary(args.profile)
+        if "error" in result:
+            parser.error(result["error"])
+        print(json.dumps(result, ensure_ascii=False))
         return
     if not args.model:
         parser.error("--model is required to ask a question.")
