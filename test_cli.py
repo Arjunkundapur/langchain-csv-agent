@@ -35,6 +35,23 @@ class CliTest(unittest.TestCase):
         payload = json.loads(stdout.getvalue())
         self.assertEqual((payload["count"], payload["total"], payload["median"]), (4, 1060, 270))
 
+    def test_profiles_numeric_column_by_category_without_a_model_backend(self):
+        stdout = io.StringIO()
+        with patch.dict(sys.modules, {"langchain_ollama": None}), contextlib.redirect_stdout(stdout):
+            main(["--profile", "revenue", "--group-by", "region"])
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(payload["group_column"], "region")
+        self.assertEqual(payload["groups"]["North"]["total"], 660)
+        self.assertEqual(payload["groups"]["East"]["missing_value_rows"], 1)
+        self.assertIsNone(payload["groups"]["East"]["total"])
+
+    def test_offline_grouping_requires_a_valid_profile_and_group_column(self):
+        for options in (["--group-by", "region"], ["--profile", "revenue", "--group-by", "unknown"]):
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    main(options)
+                self.assertEqual(error.exception.code, 2)
+
     def test_offline_profile_rejects_invalid_columns_and_conflicting_modes(self):
         for options in (["--profile", "missing"], ["--profile", "region"],
                         ["--profile", "revenue", "--langfuse"], ["--profile", "revenue", "--schema"]):

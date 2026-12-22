@@ -74,6 +74,7 @@ def main(argv=None):
     offline = parser.add_mutually_exclusive_group()
     offline.add_argument("--schema", action="store_true", help="Print the bundled CSV schema locally as JSON")
     offline.add_argument("--profile", metavar="COLUMN", help="Print numeric statistics for a bundled CSV column")
+    parser.add_argument("--group-by", metavar="COLUMN", help="Group an offline numeric profile by a CSV column")
     parser.add_argument(
         "--timeout", type=positive_timeout, default=120,
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
@@ -82,10 +83,17 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true", help="Print the answer and executed tool names and statuses as JSON")
     parser.add_argument("question", nargs="?")
     args = parser.parse_args(argv)
+    if args.group_by is not None and args.profile is None:
+        parser.error("--group-by requires --profile.")
     if args.schema or args.profile is not None:
         if args.question is not None or args.model is not None or args.langfuse:
             parser.error("Offline inspection runs without a question, model, or tracing.")
-        result = describe_columns() if args.schema else numeric_summary(args.profile)
+        if args.schema:
+            result = describe_columns()
+        elif args.group_by is None:
+            result = numeric_summary(args.profile)
+        else:
+            result = grouped_numeric_summary(args.group_by, args.profile)
         if "error" in result:
             parser.error(result["error"])
         print(json.dumps(result, ensure_ascii=False))

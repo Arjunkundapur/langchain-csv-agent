@@ -15,7 +15,7 @@ python -m unittest -v
 
 The tests use a deterministic chat model and need no model server or API key. To test only the CSV functions with the Python standard library, run `python -m unittest -v test_csv_tools`.
 
-Run `python agent.py --schema` to inspect the bundled file offline. The JSON output includes row count, column names, observed types, and missing-value counts. Run `python agent.py --profile revenue` to inspect a numeric column offline. It prints the count, total, range, mean, and median from the same tool used by the agent. Both modes need only the base dependencies.
+Run `python agent.py --schema` to inspect the bundled file offline. The JSON output includes row count, column names, observed types, and missing-value counts. Run `python agent.py --profile revenue` to inspect a numeric column offline. It prints the count, total, range, mean, and median from the same tool used by the agent. Add `--group-by region` to that profile command for per-region statistics and missing-value counts. Offline inspection needs only the base dependencies.
 
 ## Use an Ollama model locally
 
