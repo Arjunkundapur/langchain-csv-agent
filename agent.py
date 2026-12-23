@@ -74,7 +74,9 @@ def main(argv=None):
     offline = parser.add_mutually_exclusive_group()
     offline.add_argument("--schema", action="store_true", help="Print the bundled CSV schema locally as JSON")
     offline.add_argument("--profile", metavar="COLUMN", help="Print numeric statistics for a bundled CSV column")
-    parser.add_argument("--group-by", metavar="COLUMN", help="Group an offline numeric profile by a CSV column")
+    profile_scope = parser.add_mutually_exclusive_group()
+    profile_scope.add_argument("--group-by", metavar="COLUMN", help="Group an offline numeric profile by a CSV column")
+    profile_scope.add_argument("--where", nargs=2, metavar=("COLUMN", "VALUE"), help="Filter an offline profile by an exact value")
     parser.add_argument(
         "--timeout", type=positive_timeout, default=120,
         help="Ollama HTTP timeout in seconds (default: %(default)s)",
@@ -85,11 +87,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.group_by is not None and args.profile is None:
         parser.error("--group-by requires --profile.")
+    if args.where is not None and args.profile is None:
+        parser.error("--where requires --profile.")
     if args.schema or args.profile is not None:
         if args.question is not None or args.model is not None or args.langfuse:
             parser.error("Offline inspection runs without a question, model, or tracing.")
         if args.schema:
             result = describe_columns()
+        elif args.where is not None:
+            column, value = args.where
+            result = numeric_summary(args.profile, filter_column=column, filter_value=value)
         elif args.group_by is None:
             result = numeric_summary(args.profile)
         else:

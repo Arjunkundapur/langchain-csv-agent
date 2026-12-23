@@ -35,6 +35,22 @@ class CliTest(unittest.TestCase):
         payload = json.loads(stdout.getvalue())
         self.assertEqual((payload["count"], payload["total"], payload["median"]), (4, 1060, 270))
 
+    def test_filters_offline_profiles_and_reports_the_matching_sample(self):
+        for value, expected in (("North", (2, 660)), ("north", (0, None))):
+            with self.subTest(value=value), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                with patch.dict(sys.modules, {"langchain_ollama": None}):
+                    main(["--profile", "revenue", "--where", "region", value])
+            result = json.loads(stdout.getvalue())
+            self.assertEqual((result["matched_rows"], result["total"]), expected)
+
+    def test_offline_filter_requires_a_profile_and_cannot_be_combined_with_grouping(self):
+        for options in (["--where", "region", "North"],
+                        ["--profile", "revenue", "--where", "region", "North", "--group-by", "region"]):
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    main(options)
+                self.assertEqual(error.exception.code, 2)
+
     def test_profiles_numeric_column_by_category_without_a_model_backend(self):
         stdout = io.StringIO()
         with patch.dict(sys.modules, {"langchain_ollama": None}), contextlib.redirect_stdout(stdout):
