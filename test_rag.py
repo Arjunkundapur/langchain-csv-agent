@@ -1,0 +1,63 @@
+import math
+import unittest
+from unittest.mock import Mock
+
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableLambda
+
+from evaluate_retrieval import evaluate, metrics
+from rag import RowIndex, answer
+
+
+class RetrievalTests(unittest.TestCase):
+    def test_dense_search_reranks_only_shortlist_and_reuses_embeddings(self):
+        encoder = Mock()
+        encoder.embed_documents.return_value = [[10, 0], [3, 1], [0, 2], [0, 1], [0, 1]]
+        encoder.embed_query.return_value = [2, 0]
+        index = RowIndex(encoder)
+        before, after = index.search("South revenue", candidates=2)
+        self.assertEqual([h.source for h in before], ["row-1", "row-2"])
+        self.assertEqual([h.source for h in after], ["row-2", "row-1"])
+        self.assertEqual(before[0].cosine, 1)
+        self.assertEqual(index.search("East", candidates=1)[1][0].source, "row-1")
+        encoder.embed_documents.assert_called_once()
+        self.assertEqual(encoder.embed_query.call_count, 2)
+
+    def test_invalid_embeddings(self):
+        encoder = Mock()
+        for bad in ([], [[0]], [[math.nan]], [[1], [2, 3]]):
+            encoder.embed_documents.return_value = bad
+            with self.assertRaises(ValueError):
+                RowIndex(encoder)
+        encoder.embed_documents.return_value = [[1]] * 5
+        encoder.embed_query.return_value = [1, 2]
+        with self.assertRaises(ValueError):
+            RowIndex(encoder).search("North")
+
+    def test_generation_uses_only_retrieved_records(self):
+        def generate(prompt):
+            self.assertIn("[row-3] region: East; orders: 6; revenue: missing", prompt.to_string())
+            self.assertNotIn("North", prompt.to_string())
+            return AIMessage(content="East has missing revenue [row-3].")
+
+        result = answer("East revenue", RowIndex(), RunnableLambda(generate), k=1)
+        self.assertEqual(result["sources"][0]["source"], "row-3")
+        self.assertIn("[row-3]", result["answer"])
+
+    def test_unknown_terms_skip_generation(self):
+        self.assertEqual(answer("xyzzy", RowIndex(), None)["sources"], [])
+        with self.assertRaises(ValueError):
+            RowIndex().search(" ")
+
+    def test_metrics_credit_position_and_partial_recall(self):
+        result = metrics(["x", "a", "b"], {"a", "b"})
+        self.assertEqual(result["recall@2"], 0.5)
+        self.assertEqual(result["mrr@2"], 0.5)
+        self.assertAlmostEqual(result["ndcg@2"], 1 / (1 + math.log2(3)))
+        self.assertFalse(any(metrics([], {"a"}).values()))
+
+    def test_offline_retrieval_regression(self):
+        report = evaluate(RowIndex())
+        self.assertEqual(report["summary"]["reranked"]["recall@2"], 1)
+        self.assertGreaterEqual(report["summary"]["reranked"]["mrr@2"],
+                                report["summary"]["baseline"]["mrr@2"])
