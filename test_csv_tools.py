@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_summary, row_count
+from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_correlation, numeric_summary, row_count
 
 
 class CsvToolsTest(unittest.TestCase):
@@ -78,3 +78,19 @@ class CsvToolsTest(unittest.TestCase):
         self.assertIn("error", numeric_summary("revenue", filter_column="region"))
         self.assertIn("error", numeric_summary("revenue", filter_value="North"))
         self.assertIn("error", numeric_summary("revenue", filter_column="unknown", filter_value="North"))
+
+    def test_correlation_uses_only_complete_numeric_pairs(self):
+        result = numeric_correlation("orders", "revenue")
+        self.assertEqual((result["paired_rows"], result["missing_pair_rows"]), (3, 2))
+        self.assertGreater(result["pearson_r"], 0.95)
+        self.assertLess(result["pearson_r"], 1.0)
+        self.assertIn("error", numeric_correlation("orders", "region"))
+
+    def test_correlation_is_unavailable_for_constant_or_insufficient_data(self):
+        rows = [{"x": "1", "y": "2"}, {"x": "1", "y": "3"}]
+        with patch("csv_tools._read_sample", return_value=(["x", "y"], rows)):
+            correlation = numeric_correlation("x", "y")
+        self.assertEqual(correlation["paired_rows"], 2)
+        self.assertIsNone(correlation["pearson_r"])
+        with patch("csv_tools._read_sample", return_value=(["x", "y"], rows[:1])):
+            self.assertIsNone(numeric_correlation("x", "y")["pearson_r"])

@@ -13,6 +13,20 @@ class ToolCallingTestModel(GenericFakeChatModel):
 
 
 class AgentTest(unittest.TestCase):
+    def test_agent_can_measure_correlation_via_a_tool_call(self):
+        model = ToolCallingTestModel(messages=iter([
+            AIMessage(content="", tool_calls=[{
+                "id": "correlation",
+                "name": "numeric_correlation",
+                "args": {"first_column": "orders", "second_column": "revenue"},
+            }]),
+            AIMessage(content="Orders and revenue are positively correlated across three complete rows."),
+        ]))
+        result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "Are orders and revenue correlated?"}]})
+        message = next(m for m in result["messages"] if isinstance(m, ToolMessage))
+        self.assertEqual(json.loads(message.content)["paired_rows"], 3)
+        self.assertEqual(result["tools_used"], [{"name": "numeric_correlation", "status": "success"}])
+
     def test_agent_can_discover_columns_without_guessing_a_name(self):
         model = ToolCallingTestModel(messages=iter([
             AIMessage(content="", tool_calls=[{"id": "schema", "name": "describe_columns", "args": {}}]),
