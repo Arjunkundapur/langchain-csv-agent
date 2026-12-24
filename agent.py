@@ -10,7 +10,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langchain_core.messages import ToolMessage
 from typing_extensions import TypedDict
 
-from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_correlation, numeric_summary, row_count
+from csv_tools import CSV_TOOLS, describe_columns, grouped_numeric_summary, numeric_summary
 
 
 class ToolEvidence(TypedDict):
@@ -28,7 +28,7 @@ def build_agent(model):
 
     return create_agent(
         model=model,
-        tools=[row_count, describe_columns, missing_values, numeric_summary, category_counts, grouped_numeric_summary, numeric_correlation],
+        tools=CSV_TOOLS,
         system_prompt=(
             "Answer questions about the bundled synthetic CSV. Use the CSV tools "
             "for dataset facts, use describe_columns when a column name or type is unclear, "
