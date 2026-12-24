@@ -126,3 +126,7 @@ Recall@2 measures how many relevant rows were found, MRR@2 rewards finding the
 first relevant row early, and nDCG@2 rewards putting all relevant rows near the
 top. The labels cover this tiny sample only. They do not measure answer accuracy
 or predict quality on other datasets.
+
+If the answer is just a citation, has no row citation or cites a row outside
+the supplied context, the CLI displays the retrieved records instead. This
+checks citation IDs only. A model can still misinterpret a valid source.

@@ -61,3 +61,12 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(report["summary"]["reranked"]["recall@2"], 1)
         self.assertGreaterEqual(report["summary"]["reranked"]["mrr@2"],
                                 report["summary"]["baseline"]["mrr@2"])
+
+    def test_unusable_citations_fall_back_to_actual_records(self):
+        for text in ("[row-3]", "Unknown [row-99]", "No source"):
+            with self.subTest(text=text):
+                model = RunnableLambda(lambda prompt: AIMessage(content=text))
+                result = answer("East revenue", RowIndex(), model, k=1)
+                self.assertIn("Retrieved records:", result["answer"])
+                self.assertIn("[row-3] region: East", result["answer"])
+                self.assertNotIn("row-99", result["answer"])
