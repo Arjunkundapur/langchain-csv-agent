@@ -1,0 +1,2 @@
+-r requirements-live.txt
+langchain-aws>=1,<2

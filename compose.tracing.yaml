@@ -1,0 +1,72 @@
+# Optional overlay for hosts with enough memory for six additional services.
+x-lf: &lf
+  NEXTAUTH_URL: http://localhost:3000
+  NEXTAUTH_SECRET: ${CSV_AUTH:?}
+  SALT: ${CSV_SALT:?}
+  ENCRYPTION_KEY: ${CSV_ENCRYPTION:?}
+  TELEMETRY_ENABLED: "false"
+  DATABASE_URL: postgresql://postgres:${CSV_PG:?}@postgres:5432/postgres
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ${CSV_CH:?}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${CSV_REDIS:?}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${CSV_STORAGE:?}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_INIT_ORG_ID: csv-local
+  LANGFUSE_INIT_ORG_NAME: CSV
+  LANGFUSE_INIT_PROJECT_ID: csv-rag
+  LANGFUSE_INIT_PROJECT_NAME: CSV-RAG
+  LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${CSV_TRACE_PUBLIC:?}
+  LANGFUSE_INIT_PROJECT_SECRET_KEY: ${CSV_TRACE_SECRET:?}
+  LANGFUSE_INIT_USER_EMAIL: admin@csv.local
+  LANGFUSE_INIT_USER_NAME: Local
+  LANGFUSE_INIT_USER_PASSWORD: ${CSV_ADMIN:?}
+services:
+  langfuse-web:
+    image: docker.langfuse.com/langfuse/langfuse:4
+    ports: ["127.0.0.1:3000:3000"]
+    environment: *lf
+    depends_on: [postgres, redis, clickhouse, minio]
+    restart: on-failure:5
+  langfuse-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:4
+    environment: *lf
+    depends_on: [langfuse-web]
+    restart: on-failure:5
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${CSV_PG:?}
+    volumes: ["pg:/var/lib/postgresql/data"]
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3
+    environment:
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CSV_CH:?}
+    volumes: ["ch:/var/lib/clickhouse"]
+  redis:
+    image: redis:7
+    command: ["redis-server", "--requirepass", "${CSV_REDIS:?}", "--maxmemory-policy", "noeviction"]
+    volumes: ["queue:/data"]
+  minio:
+    image: cgr.dev/chainguard/minio
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${CSV_STORAGE:?}
+    volumes: ["objects:/data"]
+volumes:
+  pg:
+  ch:
+  queue:
+  objects:

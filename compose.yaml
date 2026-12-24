@@ -1,0 +1,26 @@
+name: csv-rag
+services:
+  chroma:
+    image: chromadb/chroma:1.3.5
+    environment:
+      ANONYMIZED_TELEMETRY: "false"
+    volumes:
+      - vectors:/data
+  api:
+    build: .
+    depends_on: [chroma]
+    ports: ["127.0.0.1:8100:8000"]
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434
+      CHROMA_URL: http://chroma:8000
+      CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:3b}
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_KEY: ${CSV_TRACE_PUBLIC:-}
+      LANGFUSE_SECRET_KEY: ${CSV_TRACE_SECRET:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+volumes:
+  vectors:
