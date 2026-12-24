@@ -1,5 +1,7 @@
 # LangChain CSV Agent
 
+[Run the local FastAPI and Chroma stack with native Ollama](SETUP.md)
+
 A Python CLI that uses LangChain's `create_agent` to answer questions about a bundled synthetic CSV. A LangGraph workflow runs the agent as a subgraph, then extracts the final answer for the CLI. The agent can count rows, find blank cells, count rows by category, and summarize numeric columns across the full sample or by category.
 
 ## Setup and tests
