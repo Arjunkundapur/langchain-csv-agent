@@ -17,6 +17,20 @@ The tests use a deterministic chat model and need no model server or API key. To
 
 Run `python agent.py --schema` to inspect the bundled file offline. The JSON output includes row count, column names, observed types, and missing-value counts. Run `python agent.py --profile revenue` to inspect a numeric column offline. It prints the count, total, range, mean, and median from the same tool used by the agent. Add `--group-by region` to that profile command for per-region statistics and missing-value counts. Use `--where region North` with the profile command to summarize rows matching an exact, case-sensitive value. Offline inspection needs only the base dependencies.
 
+## Evaluate tool execution
+
+Run the evaluation suite locally with the base dependencies:
+
+```sh
+python evaluate.py
+```
+
+The suite replays expected tool choices through the real LangGraph workflow and compares tool outputs with known facts about the sample. It prints a JSON report and exits with status 1 when any case fails. GitHub Actions runs the replay suite and MCP integration test on pull requests and updates to `main`. To evaluate a local model's tool selection and results, install the optional Ollama backend and run:
+
+```sh
+python evaluate.py --model YOUR_LOCAL_MODEL --case filtered-total
+```
+
 ## Use an Ollama model locally
 
 Start Ollama and install a model that supports tool calling. Then install the optional integration and pass your local model name.
