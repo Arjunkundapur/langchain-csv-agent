@@ -84,3 +84,49 @@ python -m pip install -r requirements-mcp.txt
 In your client's MCP server configuration, use the absolute path to your virtual environment's Python as the command and the absolute path to `mcp_server.py` as its sole argument. Select stdio transport. The server exposes the same read-only tools as the LangGraph agent, limited to the bundled synthetic CSV. The server needs neither Ollama nor credentials.
 
 Run `python -m unittest -v test_mcp_server` to verify discovery and tool calls over a real local stdio connection.
+
+## Row-level retrieval and generation
+
+Use this separate LangChain CLI for record lookups. For totals, counts and other
+whole-file questions, use the original CSV tools above. A shortlist cannot
+establish completeness.
+
+With Ollama running, install the live dependencies and try a lookup:
+
+```sh
+python -m pip install -r requirements-live.txt
+ollama pull all-minilm
+python rag.py "What revenue was recorded for North with 12 orders?"
+ollama pull qwen2.5:0.5b
+python rag.py --model qwen2.5:0.5b "What revenue was recorded for North with 12 orders?"
+```
+
+Each invocation embeds the five records from sample.csv in memory. Row IDs
+start at 1 after the header and change if the file is reordered. Cosine search
+returns four candidates. The second stage combines cosine similarity (55%),
+IDF-weighted query term coverage (30%) and an exact adjacent field/value match
+in either order (15%). Scores are ranking signals, not probabilities.
+
+Without a chat model the JSON shows both rankings. With a model, the prompt
+includes only the best two records. The JSON includes the answer and the exact
+source records supplied to the model. Check generated claims and citations
+against those records. Neural search can return neighbors for unrelated questions.
+
+### Measure retrieval quality
+
+```sh
+python evaluate_retrieval.py
+python evaluate_retrieval.py --embedding-model all-minilm
+```
+
+The first command runs offline in CI with TF-IDF vectors and fails if any
+reranked mean is below 0.90. The second measures the live neural encoder.
+Both report each ranking and macro averages across eight labelled questions.
+Recall@2 measures how many relevant rows were found, MRR@2 rewards finding the
+first relevant row early, and nDCG@2 rewards putting all relevant rows near the
+top. The labels cover this tiny sample only. They do not measure answer accuracy
+or predict quality on other datasets.
+
+If the answer is just a citation, has no row citation or cites a row outside
+the supplied context, the CLI displays the retrieved records instead. This
+checks citation IDs only. A model can still misinterpret a valid source.
