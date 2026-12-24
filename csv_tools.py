@@ -32,7 +32,7 @@ def missing_values() -> dict[str, int]:
     }
 
 
-def describe_columns() -> dict:
+def describe_columns() -> dict[str, object]:
     """List sample columns with their observed value types and nonblank counts."""
     columns, rows = _read_sample()
     descriptions = []
@@ -63,7 +63,7 @@ def describe_columns() -> dict:
     return {"row_count": len(rows), "columns": descriptions}
 
 
-def category_counts(column: str) -> dict:
+def category_counts(column: str) -> dict[str, object]:
     """Count rows in each category for a sample column and report blanks separately."""
     columns, rows = _read_sample()
     if column not in columns:
@@ -76,7 +76,7 @@ def category_counts(column: str) -> dict:
 
 def numeric_summary(
     column: str, *, filter_column: str | None = None, filter_value: str | None = None,
-) -> dict:
+) -> dict[str, object]:
     """Return numeric statistics including mean and median, optionally filtered by an exact value."""
     columns, rows = _read_sample()
     if (filter_column is None) != (filter_value is None):
@@ -104,7 +104,7 @@ def numeric_summary(
     return summary
 
 
-def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
+def grouped_numeric_summary(group_column: str, value_column: str) -> dict[str, object]:
     """Return numeric totals and other summary statistics by category, with blank counts."""
     columns, rows = _read_sample()
     if group_column not in columns or value_column not in columns:
@@ -139,7 +139,7 @@ def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
     }
 
 
-def numeric_correlation(first_column: str, second_column: str) -> dict:
+def numeric_correlation(first_column: str, second_column: str) -> dict[str, object]:
     """Measure Pearson correlation between two numeric columns using complete pairs."""
     columns, rows = _read_sample()
     if first_column not in columns or second_column not in columns:
@@ -198,3 +198,14 @@ def _summarize_numbers(numbers: list[Decimal]) -> dict:
         "mean": float(total / len(numbers)),
         "median": float(median(numbers)),
     }
+
+
+CSV_TOOLS = (
+    row_count,
+    describe_columns,
+    missing_values,
+    numeric_summary,
+    category_counts,
+    grouped_numeric_summary,
+    numeric_correlation,
+)

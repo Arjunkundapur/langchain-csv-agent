@@ -58,3 +58,15 @@ python agent.py --langfuse --model YOUR_LOCAL_MODEL "What is the median revenue 
 This sends the question, model messages, and tool inputs and outputs to the configured Langfuse project. Ollama still generates answers locally. Open the `csv-question` trace in Langfuse to review the graph and tool spans.
 
 If the installed tracing client fails during initialization, the CLI prints a warning to standard error and continues with the local answer. JSON output stays on standard output.
+
+## Serve CSV tools over MCP
+
+Install the optional MCP server dependency and launch the server through an MCP client:
+
+```sh
+python -m pip install -r requirements-mcp.txt
+```
+
+In your client's MCP server configuration, use the absolute path to your virtual environment's Python as the command and the absolute path to `mcp_server.py` as its sole argument. Select stdio transport. The server exposes the same read-only tools as the LangGraph agent, limited to the bundled synthetic CSV. The server needs neither Ollama nor credentials.
+
+Run `python -m unittest -v test_mcp_server` to verify discovery and tool calls over a real local stdio connection.
