@@ -1,10 +1,11 @@
 """Read-only summaries of the bundled synthetic CSV."""
 
 import csv
+import math
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from statistics import median
+from statistics import StatisticsError, correlation, median
 
 
 SAMPLE = Path(__file__).with_name("sample.csv")
@@ -135,6 +136,43 @@ def grouped_numeric_summary(group_column: str, value_column: str) -> dict:
             for group, numbers in sorted(values_by_group.items())
         },
         "missing_group_rows": missing_group_rows,
+    }
+
+
+def numeric_correlation(first_column: str, second_column: str) -> dict:
+    """Measure Pearson correlation between two numeric columns using complete pairs."""
+    columns, rows = _read_sample()
+    if first_column not in columns or second_column not in columns:
+        return {"error": "Unknown column", "columns": columns}
+
+    first_values = []
+    second_values = []
+    for row in rows:
+        first = (row.get(first_column) or "").strip()
+        second = (row.get(second_column) or "").strip()
+        if not first or not second:
+            continue
+        try:
+            first_value = float(_parse_number(first, first_column))
+            second_value = float(_parse_number(second, second_column))
+        except ValueError as error:
+            return {"error": str(error)}
+        if not math.isfinite(first_value) or not math.isfinite(second_value):
+            return {"error": "Value is too large for correlation"}
+        first_values.append(first_value)
+        second_values.append(second_value)
+
+    try:
+        pearson_r = correlation(first_values, second_values)
+    except (StatisticsError, OverflowError):
+        pearson_r = None
+    if pearson_r is not None and not math.isfinite(pearson_r):
+        pearson_r = None
+    return {
+        "columns": [first_column, second_column],
+        "paired_rows": len(first_values),
+        "missing_pair_rows": len(rows) - len(first_values),
+        "pearson_r": pearson_r,
     }
 
 
