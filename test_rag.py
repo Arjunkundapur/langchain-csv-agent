@@ -70,3 +70,24 @@ class RetrievalTests(unittest.TestCase):
                 self.assertIn("Retrieved records:", result["answer"])
                 self.assertIn("[row-3] region: East", result["answer"])
                 self.assertNotIn("row-99", result["answer"])
+
+    def test_dense_neighbors_without_evidence_do_not_reach_the_model(self):
+        encoder = Mock()
+        encoder.embed_documents.return_value = [[1, 0]] * 5
+        encoder.embed_query.return_value = [1, 0]
+        index = RowIndex(encoder)
+        for question in ("s", "!!!", "What is the weather?", "northern", "999"):
+            with self.subTest(question=question):
+                self.assertTrue(index.search(question)[0])
+                self.assertEqual(answer(question, index, None),
+                                 {"answer": "No matching records.", "sources": []})
+
+    def test_dense_generation_accepts_case_insensitive_anchors_aliases_and_numbers(self):
+        encoder = Mock()
+        encoder.embed_documents.return_value = [[1, 0]] * 5
+        encoder.embed_query.return_value = [1, 0]
+        index = RowIndex(encoder)
+        model = RunnableLambda(lambda prompt: AIMessage(content="Revenue was 360 [row-1]"))
+        for question in ("NORTH", "Sales?", "360"):
+            with self.subTest(question=question):
+                self.assertIn("[row-1]", answer(question, index, model)["answer"])

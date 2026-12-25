@@ -105,7 +105,13 @@ def answer(question, index, model, k=2, *, structured=None):
     if not 1 <= k <= 4:
         raise ValueError("Choose between one and four rows.")
     hits = index.search(question)[1][:k]
-    if not hits:
+    # Dense search always returns neighbors, even for unrelated questions.
+    # Require a CSV term or a supported synonym before sending rows to a model.
+    aliases = {"sales": "revenue", "order": "orders", "regions": "region",
+               "blank": "missing", "empty": "missing"}
+    terms = {aliases.get(t, t) for t in tokens(question)}
+    evidence = {t for hit in hits for t in tokens(hit.text)}
+    if not terms.intersection(evidence):
         return {"answer": "No matching records.", "sources": []}
     instructions = (
         "Return JSON with answer (a sentence containing the value) and sources "

@@ -132,3 +132,12 @@ or predict quality on other datasets.
 If the answer is just a citation, has no row citation or cites a row outside
 the supplied context, the CLI displays the retrieved records instead. This
 checks citation IDs only. A model can still misinterpret a valid source.
+
+### When the agent abstains
+
+For answer generation, a question must share at least one whole term with the
+retrieved rows. Matching ignores case and recognizes sales, order, regions,
+blank and empty as aliases. An unrelated input such as "s" returns no sources
+and skips the chat model. Raw rankings remain available for debugging.
+This conservative check can reject paraphrases with no shared terms, and a
+shared term alone does not guarantee the question is answerable.
