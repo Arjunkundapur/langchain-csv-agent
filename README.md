@@ -122,7 +122,7 @@ python evaluate_retrieval.py --embedding-model all-minilm
 ```
 
 The first command runs offline in CI with TF-IDF vectors and fails if any
-reranked mean is below 0.90. The second measures the live neural encoder.
+reranked mean is below 0.90 or any individual question loses recall, MRR or nDCG against the baseline. The second measures the live neural encoder.
 Both report each ranking and macro averages across eight labelled questions.
 Recall@2 measures how many relevant rows were found, MRR@2 rewards finding the
 first relevant row early, and nDCG@2 rewards putting all relevant rows near the
@@ -131,7 +131,7 @@ or predict quality on other datasets.
 
 If the answer is just a citation, has no row citation or cites a row outside
 the supplied context, the CLI displays the retrieved records instead. This
-checks citation IDs only. A model can still misinterpret a valid source.
+checks citation IDs and requires numeric literals in the answer to appear in the cited rows. Different numeric formatting may trigger the fallback. A model can still misinterpret a valid source.
 
 ### When the agent abstains
 

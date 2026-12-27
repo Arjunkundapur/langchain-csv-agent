@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+from contextlib import contextmanager
 from functools import lru_cache
 from threading import Lock
 
@@ -84,14 +85,33 @@ def health():
     return {"status": "ready", "chat": MODEL, "embedding": EMBED}
 
 
-@app.post("/ask")
-def ask(request: Question):
+@contextmanager
+def active_index():
     if not lock.acquire(blocking=False):
         raise HTTPException(429, "A local inference is already running.")
     try:
         digest = models().get(EMBED)
         if not digest:
             raise HTTPException(503, "Pull all-minilm in Ollama.")
+        yield get_index(digest)
+    except (httpx.HTTPError, ResponseError, ConnectionError) as exc:
+        get_index.cache_clear()
+        raise HTTPException(503, "Check Chroma, Ollama and the configured models.") from exc
+    finally:
+        lock.release()
+
+
+@app.post("/retrieve")
+def retrieve(request: Question):
+    """Compare raw vector and reranked candidates without calling the chat model."""
+    with active_index() as index:
+        before, after = index.search(request.question)
+        return {"baseline": before, "reranked": after}
+
+
+@app.post("/ask")
+def ask(request: Question):
+    with active_index() as index:
         chat = ChatOllama(model=MODEL, base_url=OLLAMA, temperature=0, num_ctx=2048,
                           num_predict=192, format=Grounded.model_json_schema(),
                           client_kwargs={"timeout": 120})
@@ -99,10 +119,5 @@ def ask(request: Question):
         if os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"):
             from langfuse.langchain import CallbackHandler
             config["callbacks"] = [CallbackHandler()]
-        return answer(request.question, get_index(digest), chat.with_config(config),
+        return answer(request.question, index, chat.with_config(config),
                       structured=Grounded)
-    except (httpx.HTTPError, ResponseError, ConnectionError) as exc:
-        get_index.cache_clear()
-        raise HTTPException(503, "Check Chroma, Ollama and the configured models.") from exc
-    finally:
-        lock.release()

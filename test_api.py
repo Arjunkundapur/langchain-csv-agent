@@ -72,3 +72,15 @@ class ServiceTest(unittest.TestCase):
             rag.main()
             cloud.assert_called_once_with(model="test-model")
             self.assertEqual(json.loads(output.getvalue())["answer"], "360 [row-1]")
+
+    def test_retrieve_exposes_both_rankings_without_chat(self):
+        with TestClient(api.app) as client, patch.object(api, "models", return_value={api.EMBED: "v1"}), \
+                patch.object(api, "get_index", return_value=RowIndex()), patch.object(api, "ChatOllama") as chat:
+            response = client.post("/retrieve", json={"question": "North 12 orders"})
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(data["reranked"][0]["source"], "row-1")
+            self.assertCountEqual([h["source"] for h in data["baseline"]],
+                                  [h["source"] for h in data["reranked"]])
+            self.assertFalse(api.lock.locked())
+            chat.assert_not_called()

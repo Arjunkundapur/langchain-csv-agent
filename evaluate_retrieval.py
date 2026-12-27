@@ -45,7 +45,10 @@ def evaluate(index):
                 for metric in ("recall@2", "mrr@2", "ndcg@2")}
         for stage in ("baseline", "reranked")
     }
-    return {"summary": summary, "cases": cases}
+    regressions = [case["question"] for case in cases
+                   if any(case["reranked"][metric] < case["baseline"][metric]
+                          for metric in summary["baseline"])]
+    return {"summary": summary, "cases": cases, "regressions": regressions}
 
 
 def main():
@@ -59,7 +62,8 @@ def main():
     report = evaluate(RowIndex(encoder))
     report["encoder"] = args.embedding_model or "tf-idf"
     print(json.dumps(report, indent=2))
-    if not encoder and any(value < 0.9 for value in report["summary"]["reranked"].values()):
+    if not encoder and (report["regressions"] or
+                        any(value < 0.9 for value in report["summary"]["reranked"].values())):
         raise SystemExit(1)
 
 

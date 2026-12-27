@@ -136,9 +136,12 @@ def answer(question, index, model, k=2, *, structured=None):
         except ValueError:
             text = ""
     citations = set(re.findall(r"\[(row-\d+)\]", text))
-    if not citations or not citations <= {h.source for h in hits} or not re.search(
-        r"\w", re.sub(r"\[row-\d+\]", "", text)
-    ):
+    prose = re.sub(r"\[row-\d+\]", "", text)
+    cited = " ".join(h.text for h in hits if h.source in citations)
+    # Row identifiers cannot substantiate a number. Match complete numeric literals only.
+    numbers = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)*(?:[eE][-+]?\d+)?%?(?!\w)")
+    if (not citations or not citations <= {h.source for h in hits} or not re.search(r"\w", prose)
+            or not set(numbers.findall(prose)) <= set(numbers.findall(cited))):
         text = f"Could not verify a cited answer. Retrieved records:\n{records}"
     return {"answer": text, "sources": [asdict(h) for h in hits]}
 
