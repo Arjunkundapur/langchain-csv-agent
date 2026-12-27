@@ -150,3 +150,18 @@ row numbers. `missing_patterns` counts combinations of blank fields, counting
 each record once. `paired_ratio("revenue", "orders")` divides totals over the
 same three complete records (820 / 30). A zero denominator or no pairs yields
 a null ratio. This differs from averaging individual row ratios.
+
+### Inspect and evaluate without a model server
+
+Run `python rag.py --offline "South revenue"` with the base dependencies to
+inspect TF-IDF and reranked candidates. Offline mode does not generate answers.
+For row lookups, the phrase "N orders" requires an exact orders field in the
+shortlist. Use the analytics tools for comparisons and aggregations. Generated
+answers mentioning a known sample region must cite a row for that region.
+These checks do not prove that every value is associated with the right field.
+
+The retrieval report includes four negative questions. A false match means
+the evidence check would let the question reach generation. Offline CI fails
+on any such match. The agent replay and live reports include elapsed_ms per
+case and slowest_case, including unsuccessful attempts. Timings include graph
+construction and tool execution, so compare runs in the same mode.

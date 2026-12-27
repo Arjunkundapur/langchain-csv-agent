@@ -110,3 +110,32 @@ class RetrievalTests(unittest.TestCase):
         report = evaluate(index)
         self.assertGreater(report["summary"]["reranked"]["mrr@2"], 0.9)
         self.assertIn("Which region earned 160?", report["regressions"])
+
+    def test_order_lookup_does_not_use_revenue_as_order_count(self):
+        for question in ("Which region had 360 orders?", "Show 999 orders"):
+            self.assertEqual(answer(question, RowIndex(), None)["sources"], [])
+        model = RunnableLambda(lambda prompt: AIMessage(content="South [row-2]"))
+        self.assertEqual(answer("Who had 8 orders?", RowIndex(), model)["answer"], "South [row-2]")
+
+    def test_region_in_answer_must_be_in_citations(self):
+        model = RunnableLambda(lambda prompt: AIMessage(content="North earned 160 [row-2]"))
+        self.assertIn("Retrieved records:", answer("South revenue", RowIndex(), model)["answer"])
+
+    def test_abstention_benchmark_reports_false_matches(self):
+        from unittest.mock import patch
+        with patch("evaluate_retrieval.NEGATIVES", ["xyzzy", "South revenue"]):
+            self.assertEqual(evaluate(RowIndex())["abstention"],
+                             {"total": 2, "false_matches": ["South revenue"]})
+
+    def test_offline_rankings_need_no_backend(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        from unittest.mock import patch
+        import rag
+        with patch.dict(sys.modules, {"langchain_ollama": None}), \
+                patch("sys.argv", ["rag.py", "--offline", "South revenue"]), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            rag.main()
+        self.assertEqual(json.loads(output.getvalue())["reranked"][0]["source"], "row-2")
