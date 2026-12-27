@@ -3,6 +3,7 @@
 import argparse
 import json
 from dataclasses import dataclass
+from time import perf_counter
 
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -105,19 +106,23 @@ def main(argv=None) -> int:
     for case in CASES:
         if args.case and case.name != args.case:
             continue
+        start = perf_counter()
         if live_model is None:
-            results.append(evaluate_case(case, replay_model(case)))
-            continue
-        try:
-            results.append(evaluate_case(case, live_model))
-        except Exception as error:
-            results.append({"case": case.name, "passed": False, "reason": type(error).__name__})
+            result = evaluate_case(case, replay_model(case))
+        else:
+            try:
+                result = evaluate_case(case, live_model)
+            except Exception as error:
+                result = {"case": case.name, "passed": False, "reason": type(error).__name__}
+        result["elapsed_ms"] = round((perf_counter() - start) * 1000, 2)
+        results.append(result)
 
     passed = sum(item["passed"] for item in results)
     print(json.dumps({
         "mode": "ollama" if live_model is not None else "replay",
         "passed": passed,
         "total": len(results),
+        "slowest_case": max(results, key=lambda item: item["elapsed_ms"])["case"] if results else None,
         "cases": results,
     }))
     return int(passed != len(results))

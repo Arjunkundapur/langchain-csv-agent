@@ -5,8 +5,10 @@ import json
 import math
 from statistics import mean
 
-from rag import RowIndex
+from rag import RowIndex, has_evidence
 
+
+NEGATIVES = ["s", "Weather tomorrow?", "Show 999 orders", "Which region had 360 orders?"]
 
 CASES = [
     ("Show both North records", {"row-1", "row-5"}),
@@ -48,7 +50,10 @@ def evaluate(index):
     regressions = [case["question"] for case in cases
                    if any(case["reranked"][metric] < case["baseline"][metric]
                           for metric in summary["baseline"])]
-    return {"summary": summary, "cases": cases, "regressions": regressions}
+    false_matches = [question for question in NEGATIVES
+                     if has_evidence(question, index.search(question)[1][:2])]
+    return {"summary": summary, "cases": cases, "regressions": regressions,
+            "abstention": {"total": len(NEGATIVES), "false_matches": false_matches}}
 
 
 def main():
@@ -62,7 +67,7 @@ def main():
     report = evaluate(RowIndex(encoder))
     report["encoder"] = args.embedding_model or "tf-idf"
     print(json.dumps(report, indent=2))
-    if not encoder and (report["regressions"] or
+    if not encoder and (report["abstention"]["false_matches"] or report["regressions"] or
                         any(value < 0.9 for value in report["summary"]["reranked"].values())):
         raise SystemExit(1)
 

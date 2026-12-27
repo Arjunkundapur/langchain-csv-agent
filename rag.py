@@ -38,6 +38,8 @@ class RowIndex:
         columns, rows = _read_sample()
         if not rows:
             raise ValueError("The sample contains no records.")
+        self.regions = {f"row-{i}": (row.get("region") or "").strip().casefold()
+                        for i, row in enumerate(rows, 1)}
         self.documents = [
             "; ".join(f"{key}: {(row[key] or '').strip() or 'missing'}" for key in columns)
             for row in rows
@@ -101,10 +103,7 @@ class RowIndex:
         return baseline, sorted(map(rerank, baseline), key=lambda h: -h.score)
 
 
-def answer(question, index, model, k=2, *, structured=None):
-    if not 1 <= k <= 4:
-        raise ValueError("Choose between one and four rows.")
-    hits = index.search(question)[1][:k]
+def has_evidence(question, hits):
     # Dense search always returns neighbors, even for unrelated questions.
     # Require a CSV term or a supported synonym before sending rows to a model.
     aliases = {"sales": "revenue", "order": "orders", "regions": "region",
@@ -112,6 +111,18 @@ def answer(question, index, model, k=2, *, structured=None):
     terms = {aliases.get(t, t) for t in tokens(question)}
     evidence = {t for hit in hits for t in tokens(hit.text)}
     if not terms.intersection(evidence):
+        return False
+    # An exact order count must match the orders field, not a revenue value.
+    counts = re.findall(r"(?<![\w.,+-])(\d+)\s+orders?\b", question.casefold())
+    return all(any(f"orders: {count}" in hit.text.split("; ") for hit in hits)
+               for count in counts)
+
+
+def answer(question, index, model, k=2, *, structured=None):
+    if not 1 <= k <= 4:
+        raise ValueError("Choose between one and four rows.")
+    hits = index.search(question)[1][:k]
+    if not has_evidence(question, hits):
         return {"answer": "No matching records.", "sources": []}
     instructions = (
         "Return JSON with answer (a sentence containing the value) and sources "
@@ -138,28 +149,45 @@ def answer(question, index, model, k=2, *, structured=None):
     citations = set(re.findall(r"\[(row-\d+)\]", text))
     prose = re.sub(r"\[row-\d+\]", "", text)
     cited = " ".join(h.text for h in hits if h.source in citations)
+    claimed_regions = set(index.regions.values()).intersection(tokens(prose))
+    cited_regions = {index.regions.get(source) for source in citations}
     # Row identifiers cannot substantiate a number. Match complete numeric literals only.
     numbers = re.compile(r"(?<![\w.])[-+]?\d+(?:[.,]\d+)*(?:[eE][-+]?\d+)?%?(?!\w)")
     if (not citations or not citations <= {h.source for h in hits} or not re.search(r"\w", prose)
+            or not claimed_regions <= cited_regions
             or not set(numbers.findall(prose)) <= set(numbers.findall(cited))):
         text = f"Could not verify a cited answer. Retrieved records:\n{records}"
     return {"answer": text, "sources": [asdict(h) for h in hits]}
 
 
+def rankings(index, question):
+    before, after = index.search(question)
+    return {"baseline": list(map(asdict, before)), "reranked": list(map(asdict, after))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("question")
-    parser.add_argument("--embedding-model", default="all-minilm")
+    retrieval = parser.add_mutually_exclusive_group()
+    retrieval.add_argument("--embedding-model")
+    retrieval.add_argument("--offline", action="store_true", help="Inspect TF-IDF rankings without Ollama")
     generation = parser.add_mutually_exclusive_group()
     generation.add_argument("--bedrock-model", help="Send question and retrieved rows to AWS Bedrock")
     generation.add_argument("--model", help="Ollama chat model. Omit to inspect rankings only.")
     args = parser.parse_args()
+    if not args.question.strip():
+        parser.error("Provide a question.")
+    if args.offline:
+        if args.model or args.bedrock_model:
+            parser.error("--offline only supports ranking inspection.")
+        print(json.dumps(rankings(RowIndex(), args.question), indent=2))
+        return
     from langchain_ollama import ChatOllama, OllamaEmbeddings
     from httpx import HTTPError
     from ollama import ResponseError
 
     try:
-        index = RowIndex(OllamaEmbeddings(model=args.embedding_model, client_kwargs={"timeout": 60}))
+        index = RowIndex(OllamaEmbeddings(model=args.embedding_model or "all-minilm", client_kwargs={"timeout": 60}))
         if args.bedrock_model:
             try:
                 from langchain_aws import ChatBedrockConverse
@@ -174,8 +202,7 @@ def main():
             model = ChatOllama(model=args.model, temperature=0, client_kwargs={"timeout": 120})
             result = answer(args.question, index, model)
         else:
-            before, after = index.search(args.question)
-            result = {"baseline": list(map(asdict, before)), "reranked": list(map(asdict, after))}
+            result = rankings(index, args.question)
     except (HTTPError, ResponseError, ValueError) as error:
         parser.exit(1, f"Retrieval or generation failed: {error}\n")
     print(json.dumps(result, indent=2))
