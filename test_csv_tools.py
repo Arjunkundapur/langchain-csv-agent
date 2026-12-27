@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from csv_tools import category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_correlation, numeric_summary, row_count
+from csv_tools import duplicate_rows, missing_patterns, paired_ratio, category_counts, describe_columns, grouped_numeric_summary, missing_values, numeric_correlation, numeric_summary, row_count
 
 
 class CsvToolsTest(unittest.TestCase):
@@ -94,3 +94,23 @@ class CsvToolsTest(unittest.TestCase):
         self.assertIsNone(correlation["pearson_r"])
         with patch("csv_tools._read_sample", return_value=(["x", "y"], rows[:1])):
             self.assertIsNone(numeric_correlation("x", "y")["pearson_r"])
+
+    def test_duplicates_count_excess_rows_and_keep_distinct_case(self):
+        rows = [{"a": x, "b": "1"} for x in ("A", " A ", "a", "A")]
+        with patch("csv_tools._read_sample", return_value=(["a", "b"], rows)):
+            self.assertEqual(duplicate_rows(), {"distinct_rows": 2, "extra_rows": 2,
+                                                "duplicate_groups": [[1, 2, 4]]})
+
+    def test_joint_missing_patterns_count_rows_once(self):
+        rows = [{}, {"b": " "}, {"a": "0"}, {"a": "1", "b": "2"}]
+        with patch("csv_tools._read_sample", return_value=(["a", "b"], rows)):
+            self.assertEqual(missing_patterns(), {"complete_rows": 1, "incomplete_rows": 3,
+                "patterns": [{"columns": ["a", "b"], "rows": 2}, {"columns": ["b"], "rows": 1}]})
+
+    def test_ratio_of_totals_excludes_unpaired_and_handles_zero_denominator(self):
+        self.assertEqual(paired_ratio("revenue", "orders"),
+                         {"ratio": 820 / 30, "paired_rows": 3, "missing_pair_rows": 2})
+        self.assertIn("error", paired_ratio("region", "orders"))
+        self.assertIn("error", paired_ratio("unknown", "orders"))
+        with patch("csv_tools._read_sample", return_value=(["x","y"], [{"x":"1","y":"0"}])):
+            self.assertIsNone(paired_ratio("x", "y")["ratio"])
