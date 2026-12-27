@@ -200,7 +200,54 @@ def _summarize_numbers(numbers: list[Decimal]) -> dict:
     }
 
 
+def duplicate_rows() -> dict[str, object]:
+    """Count exact duplicate rows after trimming whitespace, with one-based data row IDs."""
+    columns, rows = _read_sample()
+    groups = {}
+    for i, row in enumerate(rows, 1):
+        key = tuple((row.get(column) or "").strip() for column in columns)
+        groups.setdefault(key, []).append(i)
+    repeated = [ids for ids in groups.values() if len(ids) > 1]
+    return {"distinct_rows": len(groups), "extra_rows": len(rows) - len(groups),
+            "duplicate_groups": repeated}
+
+
+def missing_patterns() -> dict[str, object]:
+    """Count complete records and combinations of columns missing together."""
+    columns, rows = _read_sample()
+    patterns = Counter(tuple(c for c in columns if not (row.get(c) or "").strip()) for row in rows)
+    complete = patterns.pop((), 0)
+    return {"complete_rows": complete, "incomplete_rows": len(rows) - complete,
+            "patterns": [{"columns": list(key), "rows": count} for key, count in patterns.most_common()]}
+
+
+def paired_ratio(numerator: str, denominator: str) -> dict[str, object]:
+    """Divide summed numerator by summed denominator over complete pairs, e.g. revenue per order."""
+    columns, rows = _read_sample()
+    if numerator not in columns or denominator not in columns:
+        return {"error": "Unknown column", "columns": columns}
+    top = bottom = Decimal(0)
+    count = 0
+    for row in rows:
+        x, y = ((row.get(c) or "").strip() for c in (numerator, denominator))
+        if not x or not y:
+            continue
+        try:
+            top += _parse_number(x, numerator)
+            bottom += _parse_number(y, denominator)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        count += 1
+    ratio = float(top / bottom) if bottom else None
+    if ratio is not None and not math.isfinite(ratio):
+        return {"error": "Ratio is too large"}
+    return {"ratio": ratio, "paired_rows": count, "missing_pair_rows": len(rows) - count}
+
+
 CSV_TOOLS = (
+    duplicate_rows,
+    missing_patterns,
+    paired_ratio,
     row_count,
     describe_columns,
     missing_values,

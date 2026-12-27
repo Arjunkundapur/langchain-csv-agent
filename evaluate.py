@@ -15,12 +15,17 @@ class EvalCase:
     question: str
     tool: str
     arguments: dict[str, str]
-    expected: int | dict[str, int]
+    expected: int | dict[str, int | float]
 
 
 CASES = (
     EvalCase("row-count", "How many rows are in the sample?", "row_count", {}, 5),
     EvalCase("missing-values", "How many revenue values are missing?", "missing_values", {}, {"revenue": 1}),
+    EvalCase("duplicates", "How many extra duplicate rows?", "duplicate_rows", {}, {"extra_rows": 0}),
+    EvalCase("completeness", "How many records have no missing fields?", "missing_patterns", {},
+             {"complete_rows": 3, "incomplete_rows": 2}),
+    EvalCase("per-order", "What is total revenue per order over complete pairs?", "paired_ratio",
+             {"numerator": "revenue", "denominator": "orders"}, {"ratio": 820 / 30, "paired_rows": 3}),
     EvalCase(
         "filtered-total",
         "What is the total revenue for North?",

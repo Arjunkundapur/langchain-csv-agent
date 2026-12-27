@@ -141,3 +141,12 @@ blank and empty as aliases. An unrelated input such as "s" returns no sources
 and skips the chat model. Raw rankings remain available for debugging.
 This conservative check can reject paraphrases with no shared terms, and a
 shared term alone does not guarantee the question is answerable.
+
+### Record quality and paired metrics
+
+The agent and MCP server expose three additional read-only tools.
+`duplicate_rows` groups identical trimmed records and reports one-based data
+row numbers. `missing_patterns` counts combinations of blank fields, counting
+each record once. `paired_ratio("revenue", "orders")` divides totals over the
+same three complete records (820 / 30). A zero denominator or no pairs yields
+a null ratio. This differs from averaging individual row ratios.
