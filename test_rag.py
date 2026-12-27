@@ -91,3 +91,22 @@ class RetrievalTests(unittest.TestCase):
         for question in ("NORTH", "Sales?", "360"):
             with self.subTest(question=question):
                 self.assertIn("[row-1]", answer(question, index, model)["answer"])
+
+    def test_numeric_claims_must_appear_in_cited_rows(self):
+        for value in ("300", "36", "1", "-360", "360.5", "360%", "3600"):
+            model = RunnableLambda(lambda prompt: AIMessage(content=f"Revenue was {value} [row-1]"))
+            result = answer("North revenue", RowIndex(), model)
+            self.assertIn("Retrieved records:", result["answer"], value)
+
+    def test_case_regressions_are_visible_even_when_average_passes(self):
+        index = RowIndex()
+        search = index.search
+        def degrade_one(question):
+            before, after = search(question)
+            if question == "Which region earned 160?":
+                after[:2] = reversed(after[:2])
+            return before, after
+        index.search = degrade_one
+        report = evaluate(index)
+        self.assertGreater(report["summary"]["reranked"]["mrr@2"], 0.9)
+        self.assertIn("Which region earned 160?", report["regressions"])

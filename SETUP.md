@@ -66,3 +66,8 @@ python rag.py --bedrock-model "$BEDROCK_MODEL_ID" "What was South revenue?"
 Install requirements-api.txt and requirements-mcp.txt before running
 `python -m unittest -v`. The service tests mock model and vector network calls.
 Use the live curl example above to confirm the full integration.
+
+Use POST /retrieve with the same question JSON as /ask to compare the baseline
+and reranked candidate lists, including scores and source text. This runs the
+embedding model and Chroma only. Even unrelated questions may have nearest
+neighbors. Use /ask for the evidence check and generated answer.
