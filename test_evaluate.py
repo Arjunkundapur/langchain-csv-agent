@@ -13,7 +13,7 @@ class EvaluationTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
             self.assertEqual(main([]), 0)
         report = json.loads(stdout.getvalue())
-        self.assertEqual((report["mode"], report["passed"], report["total"]), ("replay", 7, 7))
+        self.assertEqual((report["mode"], report["passed"], report["total"]), ("replay", 8, 8))
 
     def test_marks_wrong_observed_values_as_failures(self):
         case = replace(CASES[0], expected=999)
