@@ -84,3 +84,62 @@ class ServiceTest(unittest.TestCase):
                                   [h["source"] for h in data["reranked"]])
             self.assertFalse(api.lock.locked())
             chat.assert_not_called()
+
+    def test_original_record_lookup_preserves_blanks_and_validates_ids(self):
+        with TestClient(api.app) as client, patch.object(api, "models") as models:
+            self.assertEqual(client.get("/records/row-3").json()["fields"],
+                             {"region": "East", "orders": "6", "revenue": ""})
+            for bad in ("row-0", "row-01", "row-6", "row--1"):
+                self.assertEqual(client.get("/records/" + bad).status_code, 404)
+            models.assert_not_called()
+
+    def test_profile_uses_all_matching_records_without_vector_search(self):
+        with TestClient(api.app) as client, patch.object(api, "get_index") as index:
+            self.assertEqual(client.get("/profile/revenue").json()["total"], 1060)
+            result = client.get("/profile/revenue?filter_column=region&filter_value=North").json()
+            self.assertEqual((result["matched_rows"], result["total"]), (2, 660))
+            self.assertEqual(client.get("/profile/revenue?filter_column=region").status_code, 422)
+            self.assertEqual(client.get("/profile/region").status_code, 422)
+            index.assert_not_called()
+
+    def test_health_distinguishes_dependencies_and_lists_missing_models(self):
+        with TestClient(api.app) as client, patch.object(api.httpx, "get") as get, \
+                patch.object(api, "models") as models:
+            get.side_effect = httpx.ConnectError("offline")
+            self.assertIn("Chroma", client.get("/health").json()["detail"])
+            models.assert_not_called()
+            get.side_effect = None
+            models.side_effect = httpx.ConnectError("offline")
+            self.assertIn("Ollama", client.get("/health").json()["detail"])
+            models.side_effect = None
+            models.return_value = {api.EMBED: "digest"}
+            self.assertEqual(client.get("/health").json()["detail"]["missing_models"], [api.MODEL])
+            models.return_value[api.MODEL.removesuffix(":latest")] = "chat"
+            self.assertEqual(client.get("/health").status_code, 200)
+
+    def test_partial_chroma_collection_is_repaired_and_model_changes_isolate_vectors(self):
+        import json
+        collections = []
+        uploads = []
+
+        def handle(req):
+            endpoint = req.url.path.split("/")[-1]
+            if endpoint == "collections":
+                collections.append(json.loads(req.content)["name"])
+                return httpx.Response(200, json={"id": "partial"})
+            if endpoint == "count":
+                return httpx.Response(200, json=2)
+            self.assertEqual(endpoint, "upsert")
+            uploads.append(json.loads(req.content))
+            return httpx.Response(200, json={})
+
+        with httpx.Client(transport=httpx.MockTransport(handle), base_url="http://chroma") as client:
+            encoder = Mock()
+            encoder.embed_documents.return_value = [[3, 4]] * 5
+            for digest in ("first", "second"):
+                RowIndex(encoder, api.ChromaStore(client, digest))
+        self.assertNotEqual(collections[0], collections[1])
+        self.assertEqual(len(uploads), 2)
+        self.assertEqual(uploads[0]["ids"], [f"row-{i}" for i in range(1, 6)])
+        self.assertEqual(uploads[0]["embeddings"], [[0.6, 0.8]] * 5)
+        self.assertIn("region: South", uploads[0]["documents"][1])

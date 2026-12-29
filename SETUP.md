@@ -71,3 +71,15 @@ Use POST /retrieve with the same question JSON as /ask to compare the baseline
 and reranked candidate lists, including scores and source text. This runs the
 embedding model and Chroma only. Even unrelated questions may have nearest
 neighbors. Use /ask for the evidence check and generated answer.
+
+### Verify an answer in Swagger
+
+Use GET /records/row-2 to see the original field values for a citation. Empty
+cells are returned as empty strings. Unknown IDs return 404. For aggregates
+use GET /profile/revenue or add both filter_column=region and filter_value=North
+to check the two matching records (total 660). Invalid columns or incomplete
+filters return 422. Neither endpoint needs a model or vector search.
+
+GET /health distinguishes a failed Chroma heartbeat, an unreachable Ollama
+model list and missing model names. A 503 for these dependencies does not
+prevent direct CSV verification while the API process is running.

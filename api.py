@@ -12,6 +12,7 @@ from langchain_ollama import ChatOllama, OllamaEmbeddings
 from ollama import ResponseError
 from pydantic import BaseModel, Field
 
+from csv_tools import _read_sample, numeric_summary
 from rag import Hit, RowIndex, answer
 
 OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -77,11 +78,15 @@ def get_index(digest):
 def health():
     try:
         httpx.get(CHROMA + "/api/v2/heartbeat", timeout=2).raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "Chroma heartbeat unavailable.") from exc
+    try:
         installed = models()
     except httpx.HTTPError as exc:
-        raise HTTPException(503, "Check Chroma and native Ollama.") from exc
-    if not {EMBED, MODEL.removesuffix(":latest")} <= installed.keys():
-        raise HTTPException(503, "Pull the configured Ollama models.")
+        raise HTTPException(503, "Ollama model list unavailable.") from exc
+    missing = [name for name in (EMBED, MODEL) if not installed.get(name.removesuffix(":latest"))]
+    if missing:
+        raise HTTPException(503, {"missing_models": missing})
     return {"status": "ready", "chat": MODEL, "embedding": EMBED}
 
 
@@ -121,3 +126,22 @@ def ask(request: Question):
             config["callbacks"] = [CallbackHandler()]
         return answer(request.question, index, chat.with_config(config),
                       structured=Grounded)
+
+
+@app.get("/records/{source}")
+def record(source: str):
+    """Look up the original CSV fields for a citation such as row-2."""
+    _, rows = _read_sample()
+    for number, row in enumerate(rows, 1):
+        if source == f"row-{number}":
+            return {"source": source, "fields": row}
+    raise HTTPException(404, "Unknown CSV row identifier.")
+
+
+@app.get("/profile/{column}")
+def profile(column: str, filter_column: str | None = None, filter_value: str | None = None):
+    """Calculate exact-scope CSV statistics without model inference or a retrieval cutoff."""
+    result = numeric_summary(column, filter_column=filter_column, filter_value=filter_value)
+    if "error" in result:
+        raise HTTPException(422, result["error"])
+    return result
