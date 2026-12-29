@@ -165,3 +165,12 @@ the evidence check would let the question reach generation. Offline CI fails
 on any such match. The agent replay and live reports include elapsed_ms per
 case and slowest_case, including unsuccessful attempts. Timings include graph
 construction and tool execution, so compare runs in the same mode.
+
+### Comparing groups and distributions
+
+The agent and MCP server support these read-only queries.
+
+- `grouped_ratio("region", "revenue", "orders")` uses complete pairs within each region. Empty groups and zero denominators have no ratio.
+- `grouped_missing("region", "orders")` reports missing fractions using each group's own row count. Both grouped tools count blank group keys separately.
+- `top_rows("revenue", 2)` returns original row IDs, including ties at the cutoff.
+- `quartiles("revenue")` uses inclusive interpolation and excludes blanks. The sample IQR is 95. Fewer than two observations yields null quartiles.

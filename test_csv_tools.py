@@ -114,3 +114,38 @@ class CsvToolsTest(unittest.TestCase):
         self.assertIn("error", paired_ratio("unknown", "orders"))
         with patch("csv_tools._read_sample", return_value=(["x","y"], [{"x":"1","y":"0"}])):
             self.assertIsNone(paired_ratio("x", "y")["ratio"])
+
+
+class ComparisonTest(unittest.TestCase):
+    def test_category_ratios_keep_unpaired_groups_and_zero_denominators(self):
+        from csv_tools import grouped_ratio
+        groups = grouped_ratio("region", "revenue", "orders")["groups"]
+        self.assertEqual(groups["North"]["ratio"], 30)
+        self.assertIsNone(groups["East"]["ratio"])
+        with patch("csv_tools._read_sample", return_value=(["g","x","y"], [{"g":"A","x":"2","y":"0"}])):
+            self.assertIsNone(grouped_ratio("g","x","y")["groups"]["A"]["ratio"])
+
+    def test_group_missingness_has_per_group_denominators(self):
+        from csv_tools import grouped_missing
+        rows = [{"g":"A","x":" "},{"g":"A","x":"0"},{"g":"B"},{}]
+        with patch("csv_tools._read_sample", return_value=(["g","x"],rows)):
+            result = grouped_missing("g","x")
+            self.assertEqual(result["groups"]["A"]["fraction"], 0.5)
+            self.assertEqual(result["groups"]["B"]["fraction"], 1)
+            self.assertEqual(result["missing_group_rows"], 1)
+
+    def test_ranking_includes_cutoff_ties_and_original_row_ids(self):
+        from csv_tools import top_rows
+        rows = [{"x":x} for x in ("2", "", "10", "2.0", "-1")]
+        with patch("csv_tools._read_sample", return_value=(["x"],rows)):
+            result = top_rows("x", 2)
+            self.assertEqual([r["source"] for r in result["rows"]], ["row-3","row-1","row-4"])
+            self.assertEqual(result["missing"], 1)
+            self.assertIn("error", top_rows("x", 0))
+
+    def test_quartiles_interpolate_and_handle_sparse_and_text_columns(self):
+        from csv_tools import quartiles
+        self.assertEqual(quartiles("revenue"), {"count":4,"q1":220,"median":270,"q3":315,"iqr":95})
+        self.assertIn("error", quartiles("region"))
+        with patch("csv_tools._read_sample", return_value=(["x"], [{"x":"2"}])):
+            self.assertIsNone(quartiles("x")["iqr"])
