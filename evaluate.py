@@ -29,6 +29,8 @@ CASES = (
              {"complete_rows": 3, "incomplete_rows": 2}),
     EvalCase("per-order", "What is total revenue per order over complete pairs?", "paired_ratio",
              {"numerator": "revenue", "denominator": "orders"}, {"ratio": 820 / 30, "paired_rows": 3}),
+    EvalCase("revenue-share", "What share of total revenue comes from each region?", "grouped_share",
+             {"group_column": "region", "value_column": "revenue"}, {"total": 1060, "missing_value_rows": 1}),
     EvalCase(
         "filtered-total",
         "What is the total revenue for North?",

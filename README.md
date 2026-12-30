@@ -172,5 +172,7 @@ The agent and MCP server support these read-only queries.
 
 - `grouped_ratio("region", "revenue", "orders")` uses complete pairs within each region. Empty groups and zero denominators have no ratio.
 - `grouped_missing("region", "orders")` reports missing fractions using each group's own row count. Both grouped tools count blank group keys separately.
+- `grouped_share("region", "revenue")` ranks groups by their part of the total. North holds 660 of 1,060, or about 62%. Rows with a blank group are left out of the total and counted separately. Shares are null when any group total is negative or the overall total is zero, because the parts no longer describe a whole.
 - `top_rows("revenue", 2)` returns original row IDs, including ties at the cutoff.
 - `quartiles("revenue")` uses inclusive interpolation and excludes blanks. The sample IQR is 95. Fewer than two observations yields null quartiles.
+- `outlier_rows("revenue")` flags values outside the quartiles by more than 1.5 times the IQR, with their row IDs. Fewer than four observations yields null fences.

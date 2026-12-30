@@ -346,7 +346,43 @@ def outlier_rows(column: str) -> dict[str, object]:
                          for x, i in values if x < lower or x > upper]}
 
 
+def grouped_share(group_column: str, value_column: str) -> dict[str, object]:
+    """Return each group's share of a numeric column's total, largest first, such as revenue share by region."""
+    columns, rows = _read_sample()
+    if group_column not in columns or value_column not in columns:
+        return {"error": "Unknown column", "columns": columns}
+    groups, missing_groups = _groups(rows, group_column)
+    totals = {}
+    missing_values = 0
+    try:
+        for name, group in groups.items():
+            values = [value for value, _ in _numeric_rows(group, value_column)]
+            missing_values += len(group) - len(values)
+            totals[name] = sum(values) if values else None
+    except ValueError as exc:
+        return {"error": str(exc)}
+
+    known = [total for total in totals.values() if total is not None]
+    overall = sum(known)
+    if not math.isfinite(float(overall)):
+        return {"error": "Total too large"}
+    # Shares only describe parts of a whole when no group total is negative.
+    additive = overall > 0 and min(known) >= 0
+    ranked = sorted(totals.items(), key=lambda item: (item[1] is None, -(item[1] or 0), item[0]))
+    return {
+        "total": float(overall) if known else None,
+        "groups": [{
+            "group": name,
+            "total": None if total is None else float(total),
+            "share": float(total / overall) if additive and total is not None else None,
+        } for name, total in ranked],
+        "missing_value_rows": missing_values,
+        "missing_group_rows": missing_groups,
+    }
+
+
 CSV_TOOLS = (
+    grouped_share,
     outlier_rows,
     grouped_ratio,
     grouped_missing,
