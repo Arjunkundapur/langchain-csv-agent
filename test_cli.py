@@ -61,8 +61,14 @@ class CliTest(unittest.TestCase):
         self.assertEqual(payload["groups"]["East"]["missing_value_rows"], 1)
         self.assertIsNone(payload["groups"]["East"]["total"])
 
+    def test_prints_group_shares_without_a_model_backend(self):
+        stdout = io.StringIO()
+        with patch.dict(sys.modules, {"langchain_ollama": None}), contextlib.redirect_stdout(stdout):
+            main(["--profile", "revenue", "--share-by", "region"])
+        self.assertEqual(json.loads(stdout.getvalue())["groups"][0], {"group": "North", "total": 660, "share": 660 / 1060})
+
     def test_offline_grouping_requires_a_valid_profile_and_group_column(self):
-        for options in (["--group-by", "region"], ["--profile", "revenue", "--group-by", "unknown"]):
+        for options in (["--share-by", "region"], ["--profile", "revenue", "--share-by", "unknown"], ["--group-by", "region"], ["--profile", "revenue", "--group-by", "unknown"]):
             with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as error:
                     main(options)

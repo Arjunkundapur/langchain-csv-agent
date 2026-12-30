@@ -10,7 +10,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langchain_core.messages import ToolMessage
 from typing_extensions import TypedDict
 
-from csv_tools import CSV_TOOLS, describe_columns, grouped_numeric_summary, numeric_summary
+from csv_tools import CSV_TOOLS, describe_columns, grouped_numeric_summary, grouped_share, numeric_summary
 
 
 class ToolEvidence(TypedDict):
@@ -76,6 +76,7 @@ def main(argv=None):
     offline.add_argument("--profile", metavar="COLUMN", help="Print numeric statistics for a bundled CSV column")
     profile_scope = parser.add_mutually_exclusive_group()
     profile_scope.add_argument("--group-by", metavar="COLUMN", help="Group an offline numeric profile by a CSV column")
+    profile_scope.add_argument("--share-by", metavar="COLUMN", help="Print each group's share of the profiled column's total")
     profile_scope.add_argument("--where", nargs=2, metavar=("COLUMN", "VALUE"), help="Filter an offline profile by an exact value")
     parser.add_argument(
         "--timeout", type=positive_timeout, default=120,
@@ -87,6 +88,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.group_by is not None and args.profile is None:
         parser.error("--group-by requires --profile.")
+    if args.share_by is not None and args.profile is None:
+        parser.error("--share-by requires --profile.")
     if args.where is not None and args.profile is None:
         parser.error("--where requires --profile.")
     if args.schema or args.profile is not None:
@@ -97,6 +100,8 @@ def main(argv=None):
         elif args.where is not None:
             column, value = args.where
             result = numeric_summary(args.profile, filter_column=column, filter_value=value)
+        elif args.share_by is not None:
+            result = grouped_share(args.share_by, args.profile)
         elif args.group_by is None:
             result = numeric_summary(args.profile)
         else:
