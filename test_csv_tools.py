@@ -158,3 +158,34 @@ class ComparisonTest(unittest.TestCase):
         with patch("csv_tools._read_sample", return_value=(["x"], [{"x":"1"}])):
             self.assertIsNone(outlier_rows("x")["fences"])
         self.assertIn("error", outlier_rows("region"))
+
+    def test_grouped_share_ranks_groups_and_keeps_groups_without_values(self):
+        from csv_tools import grouped_share
+        result = grouped_share("region", "revenue")
+        self.assertEqual(result["total"], 1060)
+        self.assertEqual([g["group"] for g in result["groups"]], ["North", "West", "South", "East"])
+        self.assertAlmostEqual(result["groups"][0]["share"], 660 / 1060)
+        self.assertAlmostEqual(sum(g["share"] or 0 for g in result["groups"]), 1)
+        self.assertEqual(result["groups"][-1], {"group": "East", "total": None, "share": None})
+        self.assertEqual((result["missing_value_rows"], result["missing_group_rows"]), (1, 0))
+        self.assertIn("error", grouped_share("region", "region"))
+        self.assertIn("error", grouped_share("unknown", "revenue"))
+
+    def test_grouped_share_is_unavailable_without_a_meaningful_whole(self):
+        from csv_tools import grouped_share
+
+        def share(*pairs):
+            rows = [{"g": g, "x": x} for g, x in pairs]
+            with patch("csv_tools._read_sample", return_value=(["g", "x"], rows)):
+                return grouped_share("g", "x")
+
+        for pairs in ([("a", "5"), ("b", "-2")], [("a", "0"), ("b", "0")], [("a", "")]):
+            with self.subTest(pairs=pairs):
+                self.assertTrue(all(g["share"] is None for g in share(*pairs)["groups"]))
+        self.assertIsNone(share(("a", ""))["total"])
+        self.assertEqual(share()["groups"], [])
+
+        partial = share(("a", "3"), ("a", "-1"), ("b", "2"), ("", "9"), ("c", "0"))
+        self.assertEqual([(g["group"], g["share"]) for g in partial["groups"]], [("a", 0.5), ("b", 0.5), ("c", 0)])
+        self.assertEqual((partial["total"], partial["missing_group_rows"]), (4, 1))
+        self.assertIn("error", share(("a", "1e308"), ("b", "1e308")))
