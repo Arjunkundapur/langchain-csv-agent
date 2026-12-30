@@ -325,7 +325,29 @@ def quartiles(column: str) -> dict[str, object]:
             "q3": float(high), "iqr": float(high - low)}
 
 
+def outlier_rows(column: str) -> dict[str, object]:
+    """Flag numeric rows outside the inclusive quartiles' 1.5 IQR fences."""
+    columns, rows = _read_sample()
+    if column not in columns:
+        return {"error": "Unknown column", "columns": columns}
+    try:
+        values = _numeric_rows(rows, column)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    if len(values) < 4:
+        return {"count": len(values), "fences": None, "outliers": []}
+    low, _, high = quantiles([x for x, _ in values], method="inclusive")
+    spread = high - low
+    lower, upper = low - Decimal("1.5") * spread, high + Decimal("1.5") * spread
+    if not all(math.isfinite(float(x)) for x in (lower, upper)):
+        return {"error": "Outlier fences too large"}
+    return {"count": len(values), "fences": {"lower": float(lower), "upper": float(upper)},
+            "outliers": [{"source": f"row-{i}", "value": float(x)}
+                         for x, i in values if x < lower or x > upper]}
+
+
 CSV_TOOLS = (
+    outlier_rows,
     grouped_ratio,
     grouped_missing,
     top_rows,
