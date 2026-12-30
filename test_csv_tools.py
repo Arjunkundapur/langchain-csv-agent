@@ -149,3 +149,12 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn("error", quartiles("region"))
         with patch("csv_tools._read_sample", return_value=(["x"], [{"x":"2"}])):
             self.assertIsNone(quartiles("x")["iqr"])
+
+    def test_outliers_use_strict_fences_and_preserve_row_ids(self):
+        from csv_tools import outlier_rows
+        rows = [{"x": x} for x in ("1", "1", "", "1", "1", "100")]
+        with patch("csv_tools._read_sample", return_value=(["x"], rows)):
+            self.assertEqual(outlier_rows("x")["outliers"], [{"source": "row-6", "value": 100.0}])
+        with patch("csv_tools._read_sample", return_value=(["x"], [{"x":"1"}])):
+            self.assertIsNone(outlier_rows("x")["fences"])
+        self.assertIn("error", outlier_rows("region"))
