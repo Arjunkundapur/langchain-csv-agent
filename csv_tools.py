@@ -88,16 +88,10 @@ def numeric_summary(
         filter_value = filter_value.strip()
         rows = [row for row in rows if (row.get(filter_column) or "").strip() == filter_value]
 
-    numbers = []
-    for row in rows:
-        value = (row.get(column) or "").strip()
-        if not value:
-            continue
-        try:
-            numbers.append(_parse_number(value, column))
-        except ValueError as exc:
-            return {"error": str(exc)}
-    summary = _summarize_numbers(numbers)
+    try:
+        summary = _summarize_numbers([value for value, _ in _numeric_rows(rows, column)])
+    except ValueError as exc:
+        return {"error": str(exc)}
     if filter_column is not None:
         summary["filter"] = {"column": filter_column, "value": filter_value}
         summary["matched_rows"] = len(rows)
@@ -110,31 +104,19 @@ def grouped_numeric_summary(group_column: str, value_column: str) -> dict[str, o
     if group_column not in columns or value_column not in columns:
         return {"error": "Unknown column", "columns": columns}
 
-    values_by_group: dict[str, list[Decimal]] = {}
-    missing_by_group: Counter[str] = Counter()
-    missing_group_rows = 0
-    for row in rows:
-        group = (row.get(group_column) or "").strip()
-        if not group:
-            missing_group_rows += 1
-            continue
-        numbers = values_by_group.setdefault(group, [])
-        value = (row.get(value_column) or "").strip()
-        if not value:
-            missing_by_group[group] += 1
-            continue
-        try:
-            numbers.append(_parse_number(value, value_column))
-        except ValueError as exc:
-            return {"error": str(exc)}
+    groups, missing_group_rows = _groups(rows, group_column)
+    summaries = {}
+    try:
+        for name, group in sorted(groups.items()):
+            numbers = [value for value, _ in _numeric_rows(group, value_column)]
+            summaries[name] = {**_summarize_numbers(numbers), "missing_value_rows": len(group) - len(numbers)}
+    except ValueError as exc:
+        return {"error": str(exc)}
 
     return {
         "group_column": group_column,
         "value_column": value_column,
-        "groups": {
-            group: {**_summarize_numbers(numbers), "missing_value_rows": missing_by_group[group]}
-            for group, numbers in sorted(values_by_group.items())
-        },
+        "groups": summaries,
         "missing_group_rows": missing_group_rows,
     }
 
@@ -157,8 +139,6 @@ def numeric_correlation(first_column: str, second_column: str) -> dict[str, obje
             second_value = float(_parse_number(second, second_column))
         except ValueError as error:
             return {"error": str(error)}
-        if not math.isfinite(first_value) or not math.isfinite(second_value):
-            return {"error": "Value is too large for correlation"}
         first_values.append(first_value)
         second_values.append(second_value)
 
@@ -183,6 +163,8 @@ def _parse_number(value: str, column: str) -> Decimal:
         raise ValueError(f"{column} is not numeric") from exc
     if not number.is_finite():
         raise ValueError(f"{column} contains a non-finite value")
+    if not math.isfinite(float(number)):
+        raise ValueError(f"{column} contains a value that is too large")
     return number
 
 
@@ -190,6 +172,8 @@ def _summarize_numbers(numbers: list[Decimal]) -> dict:
     if not numbers:
         return {"count": 0, "total": None, "min": None, "max": None, "mean": None, "median": None}
     total = sum(numbers)
+    if not math.isfinite(float(total)):
+        raise ValueError("Total too large")
     return {
         "count": len(numbers),
         "total": float(total),
@@ -283,10 +267,7 @@ def _numeric_rows(rows, column):
     for i, row in enumerate(rows, 1):
         value = (row.get(column) or "").strip()
         if value:
-            number = _parse_number(value, column)
-            if not math.isfinite(float(number)):
-                raise ValueError("Value too large")
-            values.append((number, i))
+            values.append((_parse_number(value, column), i))
     return values
 
 
