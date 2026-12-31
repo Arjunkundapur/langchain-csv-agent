@@ -15,8 +15,8 @@ class EvalCase:
     name: str
     question: str
     tool: str
-    arguments: dict[str, str]
-    expected: int | dict[str, int | float]
+    arguments: dict[str, str | int]
+    expected: int | dict[str, object]
 
 
 CASES = (
@@ -45,6 +45,23 @@ CASES = (
         {"first_column": "orders", "second_column": "revenue"},
         {"paired_rows": 3, "missing_pair_rows": 2},
     ),
+    EvalCase("column-types", "Which columns are numeric?", "describe_columns", {}, {"row_count": 5}),
+    EvalCase("region-counts", "How many rows are there in each region?", "category_counts", {"column": "region"},
+             {"counts": {"East": 1, "North": 2, "South": 1, "West": 1}, "missing": 0}),
+    EvalCase("region-totals", "What is the total revenue in each region?", "grouped_numeric_summary",
+             {"group_column": "region", "value_column": "revenue"},
+             {"groups": {"North": {"total": 660}, "South": {"total": 160},
+                         "West": {"total": 240}, "East": {"total": None}}}),
+    EvalCase("region-per-order", "What is revenue per order in each region?", "grouped_ratio",
+             {"group_column": "region", "numerator": "revenue", "denominator": "orders"},
+             {"groups": {"North": {"ratio": 30}, "South": {"ratio": 20}, "East": {"ratio": None}}}),
+    EvalCase("region-missing", "What fraction of order values is missing in each region?", "grouped_missing",
+             {"group_column": "region", "column": "orders"},
+             {"groups": {"North": {"fraction": 0}, "West": {"fraction": 1}}}),
+    EvalCase("top-revenue", "Which 2 rows have the highest revenue?", "top_rows", {"column": "revenue", "limit": 2},
+             {"rows": [{"source": "row-1", "value": 360}, {"source": "row-5", "value": 300}]}),
+    EvalCase("outliers", "Are there any revenue outliers?", "outlier_rows", {"column": "revenue"},
+             {"count": 4, "outliers": []}),
 )
 
 
@@ -61,19 +78,22 @@ def replay_model(case: EvalCase):
     ]))
 
 
+def matches(actual, expected) -> bool:
+    """Compare exactly, except that dictionaries may contain extra keys."""
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(
+            key in actual and matches(actual[key], value) for key, value in expected.items())
+    return actual == expected
+
+
 def evaluate_case(case: EvalCase, model) -> dict:
     messages = build_workflow(model).invoke(
         {"messages": [{"role": "user", "content": case.question}]},
         config={"recursion_limit": 12},
     )["messages"]
 
-    matching_calls = {
-        call["id"]
-        for message in messages
-        if isinstance(message, AIMessage)
-        for call in message.tool_calls
-        if call["name"] == case.tool and call["args"] == case.arguments
-    }
+    calls = [call for message in messages if isinstance(message, AIMessage) for call in message.tool_calls]
+    matching_calls = {call["id"] for call in calls if call["name"] == case.tool and call["args"] == case.arguments}
     for message in messages:
         if not isinstance(message, ToolMessage) or message.status != "success" or message.tool_call_id not in matching_calls:
             continue
@@ -81,14 +101,13 @@ def evaluate_case(case: EvalCase, model) -> dict:
             actual = json.loads(message.text)
         except json.JSONDecodeError:
             continue
-        if isinstance(case.expected, dict):
-            if isinstance(actual, dict) and all(actual.get(key) == value for key, value in case.expected.items()):
-                return {"case": case.name, "passed": True}
-        elif actual == case.expected:
+        if matches(actual, case.expected):
             return {"case": case.name, "passed": True}
 
-    reason = "unexpected_tool_result" if matching_calls else "expected_tool_call_missing"
-    return {"case": case.name, "passed": False, "reason": reason}
+    if matching_calls:
+        return {"case": case.name, "passed": False, "reason": "unexpected_tool_result"}
+    return {"case": case.name, "passed": False, "reason": "expected_tool_call_missing",
+            "calls": [{"name": call["name"], "args": call["args"]} for call in calls]}
 
 
 def main(argv=None) -> int:

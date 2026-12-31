@@ -5,7 +5,8 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from evaluate import CASES, evaluate_case, main, replay_model
+from csv_tools import CSV_TOOLS
+from evaluate import CASES, evaluate_case, main, matches, replay_model
 
 
 class EvaluationTest(unittest.TestCase):
@@ -13,7 +14,16 @@ class EvaluationTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as stdout:
             self.assertEqual(main([]), 0)
         report = json.loads(stdout.getvalue())
-        self.assertEqual((report["mode"], report["passed"], report["total"]), ("replay", 9, 9))
+        self.assertEqual((report["mode"], report["passed"], report["total"]), ("replay", len(CASES), len(CASES)))
+
+    def test_every_tool_has_a_case(self):
+        self.assertEqual({case.tool for case in CASES}, {tool.__name__ for tool in CSV_TOOLS})
+
+    def test_nested_facts_ignore_extra_keys_but_not_absent_or_wrong_ones(self):
+        actual = {"groups": {"North": {"total": 660, "count": 2}}}
+        self.assertTrue(matches(actual, {"groups": {"North": {"total": 660}}}))
+        self.assertFalse(matches(actual, {"groups": {"North": {"total": 661}}}))
+        self.assertFalse(matches(actual, {"groups": {"East": None}}))
 
     def test_marks_wrong_observed_values_as_failures(self):
         case = replace(CASES[0], expected=999)
@@ -24,7 +34,10 @@ class EvaluationTest(unittest.TestCase):
     def test_rejects_a_missing_expected_call_and_exits_nonzero(self):
         case = CASES[0]
         other_model = replay_model(CASES[1])
-        self.assertEqual(evaluate_case(case, other_model)["reason"], "expected_tool_call_missing")
+        self.assertEqual(evaluate_case(case, other_model), {
+            "case": "row-count", "passed": False, "reason": "expected_tool_call_missing",
+            "calls": [{"name": "missing_values", "args": {}}],
+        })
         with patch("evaluate.CASES", (replace(case, expected=999),)), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--case", "row-count"]), 1)
 
