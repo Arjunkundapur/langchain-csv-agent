@@ -79,6 +79,15 @@ class CsvToolsTest(unittest.TestCase):
         self.assertIn("error", numeric_summary("revenue", filter_value="North"))
         self.assertIn("error", numeric_summary("revenue", filter_column="unknown", filter_value="North"))
 
+    def test_values_and_totals_beyond_float_range_return_errors(self):
+        for values in (["1e400"], ["9e999999", "9e999999"], ["1e308", "1e308"], ["-1e308", "-1e308"]):
+            rows = [{"g": "a", "x": value} for value in values]
+            with self.subTest(values=values), patch("csv_tools._read_sample", return_value=(["g", "x"], rows)):
+                self.assertIn("error", numeric_summary("x"))
+                self.assertIn("error", grouped_numeric_summary("g", "x"))
+        with patch("csv_tools._read_sample", return_value=(["x"], [{"x": "9e999999"}] * 2)):
+            self.assertIn("error", paired_ratio("x", "x"))
+
     def test_correlation_uses_only_complete_numeric_pairs(self):
         result = numeric_correlation("orders", "revenue")
         self.assertEqual((result["paired_rows"], result["missing_pair_rows"]), (3, 2))
