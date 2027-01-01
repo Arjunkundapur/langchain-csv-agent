@@ -7,10 +7,13 @@ import os
 import sys
 
 from langgraph.graph import END, START, MessagesState, StateGraph
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from typing_extensions import TypedDict
 
 from csv_tools import CSV_TOOLS, describe_columns, grouped_numeric_summary, grouped_share, numeric_summary
+
+
+RETRY_PROMPT = "Your last reply was empty. Call a CSV tool to answer the question."
 
 
 class ToolEvidence(TypedDict):
@@ -48,12 +51,23 @@ def finalize_answer(state: CsvWorkflowState):
     return {"answer": answer or "The model returned no text answer.", "tools_used": tools_used}
 
 
+def needs_retry(state: CsvWorkflowState):
+    messages = state["messages"]
+    return not messages[-1].text.strip() and all(message.text != RETRY_PROMPT for message in messages)
+
+
+def request_retry(state: CsvWorkflowState):
+    return {"messages": [HumanMessage(RETRY_PROMPT)]}
+
+
 def build_workflow(model):
     graph = StateGraph(CsvWorkflowState)
     graph.add_node("csv_agent", build_agent(model))
+    graph.add_node("request_retry", request_retry)
     graph.add_node("finalize_answer", finalize_answer)
     graph.add_edge(START, "csv_agent")
-    graph.add_edge("csv_agent", "finalize_answer")
+    graph.add_conditional_edges("csv_agent", needs_retry, {True: "request_retry", False: "finalize_answer"})
+    graph.add_edge("request_retry", "csv_agent")
     graph.add_edge("finalize_answer", END)
     return graph.compile()
 
