@@ -114,3 +114,13 @@ class AgentTest(unittest.TestCase):
         model = ToolCallingTestModel(messages=iter([AIMessage(content="Please ask a question about the sample.")]))
         result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "Hello"}]})
         self.assertEqual(result["tools_used"], [])
+
+    def test_workflow_retries_an_empty_reply_once(self):
+        call = AIMessage(content="", tool_calls=[{"id": "count", "name": "row_count", "args": {}}])
+        for replies, answer, tools in (
+            (["", call, "5 rows."], "5 rows.", [{"name": "row_count", "status": "success"}]),
+            (["", ""], "The model returned no text answer.", []),
+        ):
+            model = ToolCallingTestModel(messages=iter(replies))
+            result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "How many rows?"}]})
+            self.assertEqual((result["answer"], result["tools_used"]), (answer, tools))

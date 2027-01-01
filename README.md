@@ -53,6 +53,8 @@ The sample has five rows. Revenue totals 1,060 across the four populated rows, w
 
 Pearson correlation uses only rows with values in both columns and reports how many rows were omitted. The coefficient is unavailable for fewer than two pairs or a constant column.
 
+Small models sometimes return an empty reply with no tool call. The workflow then asks once more before reporting that there is no answer.
+
 JSON mode prints the answer and an ordered list of executed tool names and execution statuses. The list is empty when the workflow completes without a tool call. This output is local and works with or without Langfuse.
 
 Ollama HTTP operations time out after 120 seconds by default. For a slow first model load, pass a larger value with `--timeout`, such as `--timeout 180`. If the CLI cannot connect, start the local Ollama server and try again.
