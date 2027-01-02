@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -17,13 +18,14 @@ class EvalCase:
     tool: str
     arguments: dict[str, str | int]
     expected: int | dict[str, object]
+    answer: int | None = None  # A number the final reply must state.
 
 
 CASES = (
     EvalCase("row-count", "How many rows are in the sample?", "row_count", {}, 5),
     EvalCase("missing-values", "How many revenue values are missing?", "missing_values", {}, {"revenue": 1}),
     EvalCase("spread", "What is the interquartile range of revenue?", "quartiles",
-             {"column": "revenue"}, {"iqr": 95, "count": 4}),
+             {"column": "revenue"}, {"iqr": 95, "count": 4}, answer=95),
     EvalCase("duplicates", "How many extra duplicate rows?", "duplicate_rows", {}, {"extra_rows": 0}),
     EvalCase("completeness", "How many records have no missing fields?", "missing_patterns", {},
              {"complete_rows": 3, "incomplete_rows": 2}),
@@ -37,6 +39,7 @@ CASES = (
         "numeric_summary",
         {"column": "revenue", "filter_column": "region", "filter_value": "North"},
         {"total": 660, "matched_rows": 2},
+        answer=660,
     ),
     EvalCase(
         "paired-correlation",
@@ -51,15 +54,15 @@ CASES = (
     EvalCase("region-totals", "What is the total revenue in each region?", "grouped_numeric_summary",
              {"group_column": "region", "value_column": "revenue"},
              {"groups": {"North": {"total": 660}, "South": {"total": 160},
-                         "West": {"total": 240}, "East": {"total": None}}}),
+                         "West": {"total": 240}, "East": {"total": None}}}, answer=660),
     EvalCase("region-per-order", "What is revenue per order in each region?", "grouped_ratio",
              {"group_column": "region", "numerator": "revenue", "denominator": "orders"},
-             {"groups": {"North": {"ratio": 30}, "South": {"ratio": 20}, "East": {"ratio": None}}}),
+             {"groups": {"North": {"ratio": 30}, "South": {"ratio": 20}, "East": {"ratio": None}}}, answer=30),
     EvalCase("region-missing", "What fraction of order values is missing in each region?", "grouped_missing",
              {"group_column": "region", "column": "orders"},
              {"groups": {"North": {"fraction": 0}, "West": {"fraction": 1}}}),
     EvalCase("top-revenue", "Which 2 rows have the highest revenue?", "top_rows", {"column": "revenue", "limit": 2},
-             {"rows": [{"source": "row-1", "value": 360}, {"source": "row-5", "value": 300}]}),
+             {"rows": [{"source": "row-1", "value": 360}, {"source": "row-5", "value": 300}]}, answer=360),
     EvalCase("outliers", "Are there any revenue outliers?", "outlier_rows", {"column": "revenue"},
              {"count": 4, "outliers": []}),
 )
@@ -74,7 +77,7 @@ def replay_model(case: EvalCase):
 
     return ToolReplayModel(messages=iter([
         AIMessage(content="", tool_calls=[{"id": case.name, "name": case.tool, "args": case.arguments}]),
-        AIMessage(content="The tool call completed."),
+        AIMessage(content=f"The tool call completed. Answer: {case.answer}"),
     ]))
 
 
@@ -84,6 +87,10 @@ def matches(actual, expected) -> bool:
         return isinstance(actual, dict) and all(
             key in actual and matches(actual[key], value) for key, value in expected.items())
     return actual == expected
+
+
+def states(text: str, number: int) -> bool:
+    return number in map(float, re.findall(r"-?\d+(?:\.\d+)?", text.replace(",", "")))
 
 
 def evaluate_case(case: EvalCase, model) -> dict:
@@ -102,6 +109,9 @@ def evaluate_case(case: EvalCase, model) -> dict:
         except json.JSONDecodeError:
             continue
         if matches(actual, case.expected):
+            reply = messages[-1].text
+            if case.answer is not None and not states(reply, case.answer):
+                return {"case": case.name, "passed": False, "reason": "answer_missing_fact", "answer": reply}
             return {"case": case.name, "passed": True}
 
     if matching_calls:

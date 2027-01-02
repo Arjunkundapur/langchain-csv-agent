@@ -27,7 +27,7 @@ Run the evaluation suite locally with the base dependencies:
 python evaluate.py
 ```
 
-The suite replays expected tool choices through the real LangGraph workflow and compares tool outputs with known facts about the sample. It prints a JSON report and exits with status 1 when any case fails. Every tool has at least one case. When the expected call is missing, the report lists the calls the model made instead. GitHub Actions runs the replay suite and MCP integration test on pull requests and updates to `main`. To evaluate a local model's tool selection and results, install the optional Ollama backend and run:
+The suite replays expected tool choices through the real LangGraph workflow and compares tool outputs with known facts about the sample. It prints a JSON report and exits with status 1 when any case fails. Every tool has at least one case. Five cases also require the final reply to state the right number, so a model that calls the right tool but misreports its result fails. When the expected call is missing, the report lists the calls the model made instead. GitHub Actions runs the replay suite and MCP integration test on pull requests and updates to `main`. To evaluate a local model's tool selection and results, install the optional Ollama backend and run:
 
 ```sh
 python evaluate.py --model YOUR_LOCAL_MODEL --case filtered-total
