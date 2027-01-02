@@ -6,7 +6,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from csv_tools import CSV_TOOLS
-from evaluate import CASES, evaluate_case, main, matches, replay_model
+from evaluate import CASES, evaluate_case, main, matches, replay_model, states
 
 
 class EvaluationTest(unittest.TestCase):
@@ -30,6 +30,15 @@ class EvaluationTest(unittest.TestCase):
         self.assertEqual(evaluate_case(case, replay_model(case)), {
             "case": "row-count", "passed": False, "reason": "unexpected_tool_result",
         })
+
+    def test_fails_a_reply_that_misstates_a_correct_tool_result(self):
+        case = next(case for case in CASES if case.name == "filtered-total")
+        self.assertEqual(evaluate_case(replace(case, answer=661), replay_model(case)), {
+            "case": "filtered-total", "passed": False, "reason": "answer_missing_fact",
+            "answer": "The tool call completed. Answer: 660",
+        })
+        self.assertTrue(states("The total is $1,060.00.", 1060))
+        self.assertFalse(states("The total is 10600.", 1060))
 
     def test_rejects_a_missing_expected_call_and_exits_nonzero(self):
         case = CASES[0]
