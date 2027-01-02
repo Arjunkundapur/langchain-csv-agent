@@ -41,10 +41,15 @@ def build_agent(model):
     )
 
 
+def tool_status(message: ToolMessage) -> str:
+    # CSV tools return {"error": ...} instead of raising, so the model can correct its arguments.
+    return "error" if message.text.startswith('{"error":') else message.status
+
+
 def finalize_answer(state: CsvWorkflowState):
     answer = state["messages"][-1].text.strip()
     tools_used: list[ToolEvidence] = [
-        {"name": message.name, "status": message.status}
+        {"name": message.name, "status": tool_status(message)}
         for message in state["messages"]
         if isinstance(message, ToolMessage) and message.name
     ]

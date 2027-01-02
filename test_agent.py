@@ -110,6 +110,15 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(result["tools_used"], [{"name": "row_count", "status": "success"}])
         self.assertEqual([m.content for m in result["messages"] if isinstance(m, ToolMessage)], ["5"])
 
+    def test_workflow_marks_rejected_tool_arguments_as_errors(self):
+        model = ToolCallingTestModel(messages=iter([
+            AIMessage(content="", tool_calls=[{"id": "bad", "name": "numeric_summary", "args": {"column": "sales"}}]),
+            AIMessage(content="", tool_calls=[{"id": "good", "name": "numeric_summary", "args": {"column": "revenue"}}]),
+            AIMessage(content="Revenue totals 1060."),
+        ]))
+        result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "Total sales?"}]})
+        self.assertEqual([tool["status"] for tool in result["tools_used"]], ["error", "success"])
+
     def test_workflow_reports_no_tool_evidence_for_a_direct_answer(self):
         model = ToolCallingTestModel(messages=iter([AIMessage(content="Please ask a question about the sample.")]))
         result = build_workflow(model).invoke({"messages": [{"role": "user", "content": "Hello"}]})
